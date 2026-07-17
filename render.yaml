@@ -1,0 +1,43 @@
+services:
+  # ---------------------------------------------------------------------------
+  # Backend — NestJS web service
+  # ---------------------------------------------------------------------------
+  - type: web
+    name: flowstate-ai-backend
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: node dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      # Set these in the Render dashboard — never commit real values here
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+  # ---------------------------------------------------------------------------
+  # Frontend — React static site
+  # ---------------------------------------------------------------------------
+  - type: web
+    name: flowstate-ai-frontend
+    runtime: static
+    region: oregon
+    plan: free
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      # Set this in the Render dashboard to the deployed backend URL
+      - key: VITE_API_BASE_URL
+        sync: false

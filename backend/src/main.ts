@@ -27,4 +27,4 @@ async function bootstrap() {
   console.log(`FlowState AI backend running on port ${port}`);
 }
 
-bootstrap();
+void bootstrap();

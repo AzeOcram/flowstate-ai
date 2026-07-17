@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ReviewService {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   stub(_body: unknown) {
     return {
       persona: 'Technical Reviewer',
