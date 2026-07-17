@@ -1,0 +1,26 @@
+{
+  "name": "flowstate-ai",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run start:dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "build:backend": "npm run build --workspace=backend",
+    "build:frontend": "npm run build --workspace=frontend",
+    "lint": "npm run lint --workspaces --if-present",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.9.5"
+  },
+  "lint-staged": {
+    "**/*.{ts,tsx,js,jsx,json,md,yaml,yml,css,html}": [
+      "npx prettier --write"
+    ]
+  }
+}
