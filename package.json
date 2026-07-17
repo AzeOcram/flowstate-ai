@@ -11,7 +11,7 @@
     "build:backend": "npm run build --workspace=backend",
     "build:frontend": "npm run build --workspace=frontend",
     "lint": "npm run lint --workspaces --if-present",
-    "prepare": "husky"
+    "prepare": "node -e \"if (process.env.CI) process.exit(0)\" || husky"
   },
   "devDependencies": {
     "husky": "^9.1.7",
