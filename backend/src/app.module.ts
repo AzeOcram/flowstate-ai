@@ -1,9 +1,24 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { SupabaseModule } from './supabase/supabase.module';
+import { ProjectModule } from './project/project.module';
+import { StuckModule } from './stuck/stuck.module';
+import { ReviewModule } from './review/review.module';
+import { NotifyModule } from './notify/notify.module';
+import { KanbanModule } from './kanban/kanban.module';
 
 @Module({
-  imports: [],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    SupabaseModule,
+    ProjectModule,
+    StuckModule,
+    ReviewModule,
+    NotifyModule,
+    KanbanModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
