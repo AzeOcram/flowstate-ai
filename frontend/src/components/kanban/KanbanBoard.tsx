@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { DragDropContext, type DropResult } from '@hello-pangea/dnd';
 import KanbanColumn from './KanbanColumn';
 import { apiMoveColumn } from '../../api/commands';
@@ -14,17 +13,15 @@ const COLUMNS: { id: ColumnId; title: string; accentClass: string }[] = [
 ];
 
 interface Props {
-  /** Tasks injected from parent state; defaults to empty for the skeleton */
-  initialTasks?: Task[];
+  /** Controlled tasks from App.tsx — drives both chat and kanban */
+  tasks: Task[];
+  onTasksChange: (tasks: Task[]) => void;
 }
 
-export default function KanbanBoard({ initialTasks = [] }: Props) {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-
+export default function KanbanBoard({ tasks, onTasksChange }: Props) {
   async function onDragEnd(result: DropResult) {
     const { destination, source, draggableId } = result;
 
-    // Dropped outside a column or in the same spot
     if (!destination) return;
     if (destination.droppableId === source.droppableId && destination.index === source.index)
       return;
@@ -32,14 +29,14 @@ export default function KanbanBoard({ initialTasks = [] }: Props) {
     const newColumn = destination.droppableId as ColumnId;
 
     // Optimistic update
-    setTasks((prev) => prev.map((t) => (t.id === draggableId ? { ...t, column: newColumn } : t)));
+    onTasksChange(tasks.map((t) => (t.id === draggableId ? { ...t, column: newColumn } : t)));
 
     try {
       await apiMoveColumn(draggableId, newColumn);
     } catch {
       // Revert on failure
-      setTasks((prev) =>
-        prev.map((t) =>
+      onTasksChange(
+        tasks.map((t) =>
           t.id === draggableId ? { ...t, column: source.droppableId as ColumnId } : t,
         ),
       );

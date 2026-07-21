@@ -1,24 +1,28 @@
 // ---------------------------------------------------------------------------
 // Shared response types — mirror SRS Section 5.4 JSON schemas exactly.
-// These types are intentionally minimal (stub-safe). Week 2 will expand them.
 // ---------------------------------------------------------------------------
 
 export interface ProjectResponse {
   branch: 'new' | 'existing';
-  tasks: { title: string; description: string }[];
+  tasks: Task[];
   gaps: { description: string }[];
+  project_id: string;
 }
 
-export interface StuckResponse {
+export interface StuckStage1Response {
+  stage: 1;
   diagnostic_questions: string[];
+  session_token: string;
 }
 
 export interface StuckStage2Response {
   block_type: 'overwhelm' | 'boredom' | 'fear' | 'no_direction';
   response: string;
+  session_id: string;
 }
 
 export interface ReviewResponse {
+  review_session_id: string;
   persona: string;
   feedback: string;
   suggested_tasks: { title: string; description: string }[];
@@ -48,4 +52,8 @@ export interface ProjectStateResponse {
 export interface MoveColumnResponse {
   task_id: string;
   column: string;
+}
+
+export interface PersonasResponse {
+  personas: { id: string; name: string; description: string }[];
 }

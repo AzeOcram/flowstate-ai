@@ -1,14 +1,35 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Sse } from '@nestjs/common';
+import { Observable } from 'rxjs';
 import { ReviewService } from './review.service';
+import { sseWrap } from '../shared/sse.util';
 
-@Controller('api/review')
+@Controller('api')
 export class ReviewController {
   constructor(private readonly reviewService: ReviewService) {}
 
-  @Post()
+  /** List all personas for the persona-selector UI */
+  @Get('personas')
+  getPersonas() {
+    return this.reviewService.getPersonas();
+  }
+
+  /** Invoke /review — streams feedback via SSE */
+  @Sse('review')
+  @Post('review')
   invoke(
     @Body() body: { project_id?: string; persona_id?: string; work?: string },
+  ): Observable<MessageEvent> {
+    return sseWrap('Generating feedback…', () =>
+      this.reviewService.invoke(body),
+    );
+  }
+
+  /** Convert suggested tasks to the board */
+  @Post('review/:session_id/accept-tasks')
+  acceptTasks(
+    @Param('session_id') sessionId: string,
+    @Body() body: { task_indices: number[] },
   ) {
-    return this.reviewService.stub(body);
+    return this.reviewService.acceptTasks(sessionId, body);
   }
 }

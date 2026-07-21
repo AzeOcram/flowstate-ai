@@ -2,21 +2,16 @@ import client from './client';
 import type {
   MoveColumnResponse,
   NotifyResponse,
-  ProjectResponse,
+  PersonasResponse,
   ProjectStateResponse,
   ReviewResponse,
-  StuckResponse,
+  StuckStage2Response,
 } from './types';
 
-export const apiInvokeProject = (body: {
-  idea?: string;
-  branch?: 'new' | 'existing';
-}): Promise<ProjectResponse> => client.post('/api/project', body).then((r) => r.data);
-
-export const apiInvokeStuck = (body: {
-  project_id?: string;
-  task_id?: string;
-}): Promise<StuckResponse> => client.post('/api/stuck', body).then((r) => r.data);
+export const apiStuckRespond = (body: {
+  session_token: string;
+  answers: string[];
+}): Promise<StuckStage2Response> => client.post('/api/stuck/respond', body).then((r) => r.data);
 
 export const apiInvokeReview = (body: {
   project_id?: string;
@@ -34,3 +29,6 @@ export const apiMoveColumn = (taskId: string, column: string): Promise<MoveColum
 
 export const apiGetProject = (projectId: string): Promise<ProjectStateResponse> =>
   client.get(`/api/projects/${projectId}`).then((r) => r.data);
+
+export const apiGetPersonas = (): Promise<PersonasResponse> =>
+  client.get('/api/personas').then((r) => r.data);
