@@ -1,9 +1,156 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { LlmService } from '../llm/llm.service';
+import { ContextService } from '../context/context.service';
+import { SupabaseService } from '../supabase/supabase.service';
+import { PROJECT_SYSTEM_PROMPT } from '../prompts/prompts.constants';
+
+const PROJECT_SCHEMA = {
+  type: 'object',
+  properties: {
+    branch: { type: 'string', enum: ['new', 'existing'] },
+    tasks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          description: { type: 'string' },
+        },
+        required: ['title', 'description'],
+        additionalProperties: false,
+      },
+    },
+    gaps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { description: { type: 'string' } },
+        required: ['description'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['branch', 'tasks', 'gaps'],
+  additionalProperties: false,
+};
 
 @Injectable()
 export class ProjectService {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async invoke(_body: unknown): Promise<unknown> {
-    return { branch: 'new', tasks: [], gaps: [], project_id: 'stub' };
+  private readonly logger = new Logger(ProjectService.name);
+
+  constructor(
+    private readonly llm: LlmService,
+    private readonly context: ContextService,
+    private readonly supabase: SupabaseService,
+  ) {}
+
+  async invoke(body: {
+    idea?: string;
+    branch?: 'new' | 'existing';
+    project_id?: string;
+  }): Promise<unknown> {
+    const db = this.supabase.db;
+    const idea = body.idea ?? '';
+    const branch = body.branch ?? 'new';
+
+    // 1. Create project row if not provided
+    let projectId = body.project_id;
+    if (!projectId) {
+      const projectName = idea.slice(0, 60) || 'Untitled Project';
+      const { data, error } = await db
+        .from('projects')
+        .insert({
+          user_id: '00000000-0000-0000-0000-000000000001', // demo user (seed)
+          name: projectName,
+          state: 'active',
+        })
+        .select('id')
+        .single();
+      if (error || !data) {
+        throw new Error(
+          `Failed to create project: ${error?.message ?? 'unknown'}`,
+        );
+      }
+      projectId = (data as { id: string }).id;
+    }
+
+    // 2. Assemble context
+    const ctx = await this.context.getProjectContext(projectId);
+    const contextStr = this.context.formatContextForPrompt(ctx);
+
+    // 3. Build user message
+    const userMessage = `Branch: ${branch}\nIdea: ${idea}\nContext:\n${contextStr}`;
+
+    // 4. Call LLM
+    const llmResult = (await this.llm.chat(
+      PROJECT_SYSTEM_PROMPT,
+      userMessage,
+      'project_response',
+      PROJECT_SCHEMA,
+    )) as {
+      branch: string;
+      tasks: { title: string; description: string }[];
+      gaps: { description: string }[];
+    };
+
+    // Validate: new branch must produce at least one task
+    if (branch === 'new' && llmResult.tasks.length === 0) {
+      throw new Error(
+        'LLM returned no tasks for a new project. Please try again.',
+      );
+    }
+
+    // 5. Insert tasks + task_history
+    const insertedTasks: {
+      id: string;
+      title: string;
+      description: string | null;
+      column: string;
+      created_by_command: string;
+    }[] = [];
+
+    for (const t of llmResult.tasks) {
+      const { data: taskData, error: taskError } = await db
+        .from('tasks')
+        .insert({
+          project_id: projectId,
+          title: t.title,
+          description: t.description ?? null,
+          column: 'todo',
+          created_by_command: 'project',
+        })
+        .select('id, title, description, column, created_by_command')
+        .single();
+
+      if (taskError || !taskData) {
+        this.logger.error(
+          `Failed to insert task "${t.title}": ${taskError?.message}`,
+        );
+        continue;
+      }
+
+      const task = taskData as {
+        id: string;
+        title: string;
+        description: string | null;
+        column: string;
+        created_by_command: string;
+      };
+      insertedTasks.push(task);
+
+      // Append task_history row (initial placement)
+      await db.from('task_history').insert({
+        task_id: task.id,
+        from_column: null,
+        to_column: 'todo',
+      });
+    }
+
+    return {
+      branch: llmResult.branch,
+      tasks: insertedTasks,
+      gaps: llmResult.gaps,
+      project_id: projectId,
+    };
   }
 }

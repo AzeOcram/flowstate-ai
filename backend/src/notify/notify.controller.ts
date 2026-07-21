@@ -7,6 +7,6 @@ export class NotifyController {
 
   @Post()
   schedule(@Body() body: { task_id?: string; scheduled_time?: string }) {
-    return this.notifyService.stub(body);
+    return this.notifyService.schedule(body);
   }
 }
