@@ -2,178 +2,222 @@
 
 > **Last updated:** End of Week 2 sprint  
 > **Branch:** `main` — no uncommitted changes  
-> **Purpose:** Reference document for Bob. Describes the live infrastructure after Week 2 build.
+> **Builds:** backend `nest build` ✅ · frontend `tsc -b && vite build` ✅ · LlmService tests 5/5 ✅  
+> **Purpose:** Reference document for Bob. Read this before making any changes.
 
 ---
 
 ## Repository Layout
 
 ```
-flowstate-ai/
-├── agents/                         ← Planning docs + this file
+flowstate-ai/                        ← npm workspaces root
+├── agents/                          ← PRD, SRS, week plans, this file
 ├── backend/
 │   └── src/
-│       ├── app.module.ts           ← Root module (global: Supabase, Llm, Context)
-│       ├── main.ts                 ← Bootstrap: CORS, /health, port
-│       ├── llm/                    ← LlmService — GPT-4o structured output, retry logic
-│       ├── context/                ← ContextService — assembles project state for prompts
-│       ├── shared/                 ← sse.types.ts + sseWrap() utility
-│       ├── supabase/               ← SupabaseService (global)
-│       ├── prompts/                ← All prompt templates (NFR-14)
-│       ├── project/                ← REAL: creates project, LLM task breakdown, DB writes
-│       ├── stuck/                  ← REAL: two-stage diagnosis, session tokens, DB write
-│       ├── review/                 ← REAL: persona fetch, LLM feedback, accept-tasks
-│       ├── notify/                 ← REAL: validates task+time, inserts reminders, setTimeout
-│       └── kanban/                 ← REAL: getProject + moveColumn with task_history
+│       ├── app.module.ts            ← Root module — registers all global + feature modules
+│       ├── main.ts                  ← Bootstrap: CORS (localhost + FRONTEND_URL), /health, port
+│       ├── llm/
+│       │   ├── llm.service.ts       ← GPT-4o chat() — structured output, retry, LlmError
+│       │   ├── llm.service.spec.ts  ← 5 Jest specs (all passing)
+│       │   └── llm.module.ts        ← @Global()
+│       ├── context/
+│       │   ├── context.service.ts   ← getProjectContext() + formatContextForPrompt()
+│       │   └── context.module.ts    ← @Global()
+│       ├── shared/
+│       │   ├── sse.types.ts         ← SseEvent<T> — thinking | result | error
+│       │   └── sse.util.ts          ← sseWrap(thinkingMsg, handler) → Observable<MessageEvent>
+│       ├── supabase/
+│       │   ├── supabase.service.ts  ← createClient() from env; .db getter
+│       │   └── supabase.module.ts   ← @Global()
+│       ├── prompts/
+│       │   └── prompts.constants.ts ← PROJECT_, STUCK_STAGE1_, STUCK_STAGE2_, REVIEW_ prompts
+│       ├── project/                 ← POST /api/project (SSE)
+│       ├── stuck/                   ← POST /api/stuck (SSE) + POST /api/stuck/respond
+│       ├── review/                  ← GET /api/personas · POST /api/review (SSE) · POST /api/review/:id/accept-tasks
+│       ├── notify/                  ← POST /api/notify
+│       └── kanban/                  ← GET /api/projects/:id · PATCH /api/tasks/:id/column
 └── frontend/
     └── src/
-        ├── App.tsx                 ← projectId + tasks state, localStorage hydration
+        ├── App.tsx                  ← projectId + tasks state root; localStorage hydration on mount
         ├── api/
-        │   ├── client.ts           ← axios instance
-        │   ├── commands.ts         ← typed API calls
-        │   ├── types.ts            ← all response types (SRS 5.4 aligned)
-        │   ├── streamCommand.ts    ← fetch+ReadableStream SSE consumer
-        │   └── sse.types.ts        ← SseEvent type
+        │   ├── client.ts            ← axios instance; baseURL from VITE_API_BASE_URL
+        │   ├── commands.ts          ← apiStuckRespond, apiInvokeReview, apiScheduleNotify,
+        │   │                           apiMoveColumn, apiGetProject, apiGetPersonas
+        │   ├── types.ts             ← ProjectResponse, StuckStage1/2Response, ReviewResponse,
+        │   │                           NotifyResponse, Task, ProjectStateResponse, PersonasResponse
+        │   ├── streamCommand.ts     ← fetch + ReadableStream SSE consumer for POST endpoints
+        │   └── sse.types.ts         ← SseEvent mirror (kept in sync with backend)
         └── components/
-            ├── layout/AppLayout.tsx    ← passes projectId/tasks/callbacks down
-            ├── chat/ChatPanel.tsx      ← SSE dispatch, quick-replies for /stuck
-            └── kanban/KanbanBoard.tsx  ← controlled (tasks prop), drag-and-drop
+            ├── layout/AppLayout.tsx ← Two-panel flex; passes projectId/tasks/callbacks to children
+            ├── chat/ChatPanel.tsx   ← SSE dispatch; quick-reply buttons; /stuck two-stage UX
+            └── kanban/
+                ├── KanbanBoard.tsx  ← Controlled (tasks prop); DragDropContext; optimistic updates
+                ├── KanbanColumn.tsx ← Droppable + Draggable wrappers; drag-over highlight
+                └── TaskCard.tsx     ← title, description, created_by_command badge
 ```
 
 ---
 
-## Tech Stack (additions vs Week 1)
+## Tech Stack
 
-| Addition             | Detail                                                                           |
-| -------------------- | -------------------------------------------------------------------------------- |
-| `openai` npm package | GPT-4o structured JSON output                                                    |
-| `LlmService`         | Single entry point for all LLM calls; retry once on bad JSON/schema              |
-| `ContextService`     | Pulls tasks, task_history (last 50), diagnosis_sessions, review_sessions from DB |
-| SSE (`@Sse()`)       | `/api/project`, `/api/stuck`, `/api/review` now stream events                    |
-| `streamCommand.ts`   | Frontend fetch-based SSE consumer (POST → ReadableStream)                        |
-| `localStorage`       | Persists `flowstate_project_id` across page reloads                              |
-
----
-
-## Backend — Full Endpoint Inventory (all real, no stubs)
-
-| Method       | Path                           | Handler                   | Behaviour                                                                                       |
-| ------------ | ------------------------------ | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `POST` (SSE) | `/api/project`                 | ProjectService.invoke     | Creates project row if needed; LLM task breakdown; inserts tasks + task_history; streams result |
-| `POST` (SSE) | `/api/stuck`                   | StuckService.stage1       | LLM diagnostic questions; stores session token (10-min TTL)                                     |
-| `POST`       | `/api/stuck/respond`           | StuckService.stage2       | Retrieves token; LLM classifies block_type; inserts diagnosis_sessions                          |
-| `POST` (SSE) | `/api/review`                  | ReviewService.invoke      | Fetches persona; LLM feedback; inserts review_sessions                                          |
-| `GET`        | `/api/personas`                | ReviewService.getPersonas | Returns all personas from DB                                                                    |
-| `POST`       | `/api/review/:id/accept-tasks` | ReviewService.acceptTasks | Inserts accepted tasks + task_history; updates review_sessions.generated_task_ids               |
-| `POST`       | `/api/notify`                  | NotifyService.schedule    | Validates task + future time; inserts reminders; setTimeout delivery                            |
-| `PATCH`      | `/api/tasks/:id/column`        | KanbanService.moveColumn  | Reads from_column; updates tasks; appends task_history (append-only)                            |
-| `GET`        | `/api/projects/:id`            | KanbanService.getProject  | Real Supabase query: project + tasks                                                            |
-| `GET`        | `/health`                      | main.ts inline            | `{ status: "ok" }`                                                                              |
-
-### Global Modules (available to all feature modules via DI)
-
-- **`SupabaseModule` (@Global)** — `SupabaseService.db` getter
-- **`LlmModule` (@Global)** — `LlmService.chat(systemPrompt, userMessage, schemaName, schema)`
-- **`ContextModule` (@Global)** — `ContextService.getProjectContext(projectId)` + `formatContextForPrompt(ctx)`
-
-### LlmService behaviour
-
-- Model: `gpt-4o`, `response_format: json_schema` (strict mode)
-- On non-JSON or schema validation failure: retries **once** with schema reminder
-- After two failures: throws `LlmError` — caught by `sseWrap()` and emitted as `{ type: 'error' }` event
-- Test coverage: 5 Jest specs in `llm.service.spec.ts` (all passing)
+| Layer    | Technology                             | Version             |
+| -------- | -------------------------------------- | ------------------- |
+| Frontend | React                                  | 19.2.7              |
+| Frontend | Vite                                   | 8.1.x               |
+| Frontend | TypeScript                             | ~6.0.2              |
+| Frontend | Tailwind CSS                           | 4.3.x (Vite plugin) |
+| Frontend | `@hello-pangea/dnd`                    | 18.0.1              |
+| Frontend | axios                                  | 1.7.x               |
+| Backend  | NestJS                                 | 11.x                |
+| Backend  | TypeScript                             | 5.7.x               |
+| Backend  | `openai`                               | 6.48.x              |
+| Backend  | `@supabase/supabase-js`                | 2.110.x             |
+| Backend  | `@nestjs/config`                       | 4.0.x               |
+| Backend  | rxjs                                   | 7.8.x               |
+| Database | Supabase (Postgres, hosted)            | —                   |
+| Hosting  | Render (backend web + frontend static) | —                   |
 
 ---
 
-## Frontend — Wiring Summary
+## Backend — Full Endpoint Inventory
 
-### State (App.tsx)
+All endpoints are **real** — no stubs remain.
 
-- `projectId: string | null` — persisted in `localStorage('flowstate_project_id')`
-- `tasks: Task[]` — controlled state; passed as prop to both panels
-- On mount: reads `localStorage`, calls `GET /api/projects/:id`, hydrates `tasks`
-- `handleProjectCreated(id)` — stores ID, updates state
-- `handleNewProject()` — clears localStorage, resets both state fields
+| Method       | Path                           | Controller / Service                         | Behaviour                                                                                                                    |
+| ------------ | ------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `POST` (SSE) | `/api/project`                 | ProjectController → ProjectService.invoke    | Creates `projects` row if no `project_id`; LLM task breakdown; inserts `tasks` + `task_history`; streams `thinking → result` |
+| `POST` (SSE) | `/api/stuck`                   | StuckController → StuckService.stage1        | LLM diagnostic questions; stores Stage 1 session in-memory (10-min TTL); streams result                                      |
+| `POST`       | `/api/stuck/respond`           | StuckController → StuckService.stage2        | Retrieves session token; LLM classifies block_type; validates enum; inserts `diagnosis_sessions`; returns response           |
+| `POST` (SSE) | `/api/review`                  | ReviewController → ReviewService.invoke      | Fetches persona (by ID or first); LLM feedback with persona framing; inserts `review_sessions`; streams result               |
+| `GET`        | `/api/personas`                | ReviewController → ReviewService.getPersonas | Reads `personas` table; returns `{ personas: [{id, name, description}] }`                                                    |
+| `POST`       | `/api/review/:id/accept-tasks` | ReviewController → ReviewService.acceptTasks | Inserts accepted tasks into `tasks` + `task_history`; updates `review_sessions.generated_task_ids`                           |
+| `POST`       | `/api/notify`                  | NotifyController → NotifyService.schedule    | Validates task exists + time is future; inserts `reminders`; `setTimeout` fires delivery update                              |
+| `PATCH`      | `/api/tasks/:id/column`        | KanbanController → KanbanService.moveColumn  | Reads `from_column`; updates `tasks.column`; appends `task_history` row (append-only)                                        |
+| `GET`        | `/api/projects/:id`            | KanbanController → KanbanService.getProject  | Real Supabase query: `projects` + `tasks` by project_id                                                                      |
+| `GET`        | `/health`                      | main.ts inline                               | `{ status: "ok" }` — used by Render health check                                                                             |
 
-### ChatPanel.tsx
+### Global DI Modules
 
-- Accepts `projectId`, `onProjectCreated`, `onTasksChange`, `onNewProject` props
-- Uses `streamCommand()` for `/project`, `/stuck`, `/review`
-- On `/project` SSE result: calls `onProjectCreated(project_id)` + `onTasksChange(tasks)`
-- On `/stuck` Stage 1 result: renders **quick-reply buttons** (NFR-6 compliant); stores `session_token`
-- On quick-reply tap: calls `apiStuckRespond({ session_token, answers })` → appends Stage 2 response
-- On `/review` result: shows feedback + suggested task titles in chat
-- On non-command input or missing project: shows clear guidance message
-- Header shows "New project" button when a project is active
+| Module           | Exports                                                                        | Notes                                                                    |
+| ---------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `SupabaseModule` | `SupabaseService.db`                                                           | Reads `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`                       |
+| `LlmModule`      | `LlmService.chat(systemPrompt, userMessage, schemaName, schema)`               | GPT-4o, strict `json_schema` mode, 1 retry, throws `LlmError`            |
+| `ContextModule`  | `ContextService.getProjectContext(projectId)` + `.formatContextForPrompt(ctx)` | Pulls tasks, task_history (last 50), diagnosis_sessions, review_sessions |
 
-### KanbanBoard.tsx
+### SSE wrapper
 
-- Now **controlled** (`tasks` + `onTasksChange` props — no local useState)
-- Drag-and-drop calls `PATCH /api/tasks/:id/column` with optimistic update + revert on failure
-- Renders live task count in header
+`sseWrap(thinkingMessage, asyncHandler)` in [`backend/src/shared/sse.util.ts`](../backend/src/shared/sse.util.ts):
 
----
+- Immediately emits `{ type: 'thinking', payload: { message } }`
+- Emits `{ type: 'result', payload: <handler return> }` on success
+- Catches any error (including `LlmError`) and emits `{ type: 'error', payload: { message } }`
 
-## Database State
+### Known limitation in `acceptTasks`
 
-All tables live in Supabase (schema from Week 1 unchanged). Week 2 writes to:
-
-- `projects` — inserted by `/api/project` on first call
-- `tasks` — inserted by `/api/project` and `/api/review` accept-tasks
-- `task_history` — appended on every task creation and every column move
-- `diagnosis_sessions` — inserted by `/api/stuck/respond`
-- `review_sessions` — inserted by `/api/review`
-- `reminders` — inserted by `/api/notify`; `delivery_status` updated by setTimeout
+`ReviewService.acceptTasks` currently inserts placeholder titles (`Review task N`) rather than the actual suggested task titles from the LLM response. The `suggested_tasks` array is not passed through from the frontend yet — this is the first item on the Week 3 list.
 
 ---
 
-## Environment Variables (updated)
+## Frontend — State & Component Wiring
 
-| Variable                    | Where           | Change                         |
-| --------------------------- | --------------- | ------------------------------ |
-| `OPENAI_API_KEY`            | `backend/.env`  | **Renamed** from `LLM_API_KEY` |
-| `SUPABASE_URL`              | `backend/.env`  | Unchanged                      |
-| `SUPABASE_SERVICE_ROLE_KEY` | `backend/.env`  | Unchanged                      |
-| `PORT`                      | `backend/.env`  | Unchanged                      |
-| `FRONTEND_URL`              | `backend/.env`  | Unchanged                      |
-| `VITE_API_BASE_URL`         | `frontend/.env` | Unchanged                      |
+### Root state (`App.tsx`)
 
----
+| State       | Type             | Persistence                            | Source                                                           |
+| ----------- | ---------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `projectId` | `string \| null` | `localStorage('flowstate_project_id')` | Set by `handleProjectCreated(id)` after first `/project` result  |
+| `tasks`     | `Task[]`         | In-memory (hydrated from DB on mount)  | Set by `/project` SSE result or `GET /api/projects/:id` on mount |
 
-## Git Checkpoint Log (Week 2)
+**On mount:** reads `localStorage` → if `projectId` exists, calls `apiGetProject(id)` → sets `tasks`. Clears stale ID on 404.
 
-| SHA (short) | Message                                                                             |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `22f3515`   | feat(backend): llm service, context assembly, openai structured output              |
-| `d2b0dd1`   | feat: sse streaming infrastructure, lift tasks state to App                         |
-| `4b2a851`   | feat(backend): /project real implementation — llm, db writes, task_history          |
-| `d88ecc8`   | feat(backend): /stuck two-stage diagnosis, session tokens, diagnosis_sessions write |
-| `273bee0`   | feat(backend): /notify real scheduling, reminders db write                          |
-| `368adbb`   | feat(backend): kanban column move — real db update + task_history append            |
-| `145de96`   | feat(backend): /review persona selection, feedback, accept-tasks flow               |
-| `5ef3dad`   | feat(frontend): project_id state, localStorage hydration, board reload on mount     |
+**`handleNewProject()`:** clears `localStorage`, resets `projectId → null`, resets `tasks → []`.
 
----
+### `ChatPanel.tsx` — command dispatch
 
-## What Remains (Week 3 starting point)
+| Command           | Transport                         | Side effects                                                              |
+| ----------------- | --------------------------------- | ------------------------------------------------------------------------- |
+| `/project <idea>` | SSE via `streamCommand`           | On result: `onProjectCreated(project_id)`, `onTasksChange(tasks)`         |
+| `/stuck`          | SSE via `streamCommand`           | Stage 1 result renders quick-reply buttons + stores `session_token`       |
+| Quick-reply tap   | `POST /api/stuck/respond` (axios) | Clears buttons; appends Stage 2 block_type + response to chat             |
+| `/review <work>`  | SSE via `streamCommand`           | Shows feedback + suggested task titles in chat (no accept flow in UI yet) |
+| `/notify <time>`  | `POST /api/notify` (axios)        | Shows confirmation with scheduled_time + delivery_status                  |
 
-| Item                                        | Priority | Notes                                                                                             |
-| ------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------- |
-| **Persona picker UI** in `/review` flow     | Should   | Currently uses first persona or `persona_id` if passed; frontend needs a pick-list dialog (NFR-7) |
-| **`/review` accept-tasks with real titles** | Should   | `acceptTasks` currently uses placeholder titles; frontend should pass `suggested_tasks[]` in body |
-| **Reminder delivery UX**                    | Could    | MVP delivers to console + DB status; add a toast/notification in UI for demo                      |
-| **LLM token monitoring**                    | Risk     | `/project` + `/review` are the expensive calls; watch usage during demo rehearsals                |
-| **Demo project seeding**                    | Could    | Pre-seed realistic `task_history` for pattern-tracking demo                                       |
-| **Error state polish**                      | Should   | SSE error events surface as plain chat messages; Week 3 should style them distinctly              |
-| **render.yaml OPENAI_API_KEY**              | Must     | `render.yaml` still references old `LLM_API_KEY` name — update before next deploy                 |
+**Guards:** commands other than `/project` are blocked with a prompt if `projectId` is null. Non-command input shows a help hint.
+
+### `KanbanBoard.tsx`
+
+- **Controlled** — `tasks: Task[]` + `onTasksChange: (tasks: Task[]) => void` props (no local `useState`)
+- Drag-and-drop: optimistic column update → `PATCH /api/tasks/:id/column` → revert on failure
+- Shows live task count in header; empty-state prompt when no tasks
 
 ---
 
-## Key Architectural Rules (unchanged — do not break)
+## Database — Write Map
 
-1. **Every command reads from and writes to Supabase** — no isolated state (PRD Section 7).
-2. **All prompt templates in `prompts.constants.ts`** — never inline (SRS NFR-14).
-3. **`task_history` is append-only** — no UPDATE or DELETE ever.
-4. **Secrets never committed** — `.env` locally, Render dashboard in production.
-5. **One NestJS module per command** — do not merge (SRS NFR-13).
-6. **All LLM calls go through `LlmService.chat()`** — never call OpenAI directly from a feature service.
+| Operation                         | Table written            | Notes                                                                       |
+| --------------------------------- | ------------------------ | --------------------------------------------------------------------------- |
+| `/project` creates project        | `projects`               | `user_id = 00000000-…-0001` (demo seed user)                                |
+| `/project` creates tasks          | `tasks`                  | `column='todo'`, `created_by_command='project'`                             |
+| `/project` logs initial placement | `task_history`           | `from_column=null`, `to_column='todo'`                                      |
+| `/stuck/respond`                  | `diagnosis_sessions`     | `questions_asked`, `answers`, `block_type`, `response_given`                |
+| `/review`                         | `review_sessions`        | `persona_id`, `feedback`, `generated_task_ids=[]` initially                 |
+| `/review/:id/accept-tasks`        | `tasks` + `task_history` | `created_by_command='review'`; updates `review_sessions.generated_task_ids` |
+| `/notify`                         | `reminders`              | `delivery_status='pending'` → `'delivered'` on setTimeout fire              |
+| `PATCH /tasks/:id/column`         | `tasks` + `task_history` | `task_history` is append-only — never updated or deleted                    |
+
+Schema unchanged from Week 1. Tables: `users`, `projects`, `personas`, `tasks`, `task_history`, `diagnosis_sessions`, `review_sessions`, `reminders`.
+
+---
+
+## Environment Variables
+
+| Variable                    | Location        | Notes                                                |
+| --------------------------- | --------------- | ---------------------------------------------------- |
+| `OPENAI_API_KEY`            | `backend/.env`  | **Was `LLM_API_KEY` in Week 1** — renamed            |
+| `SUPABASE_URL`              | `backend/.env`  | Supabase project URL                                 |
+| `SUPABASE_SERVICE_ROLE_KEY` | `backend/.env`  | Never committed                                      |
+| `PORT`                      | `backend/.env`  | Defaults to 3000                                     |
+| `FRONTEND_URL`              | `backend/.env`  | Render frontend URL for CORS; empty string = ignored |
+| `VITE_API_BASE_URL`         | `frontend/.env` | Defaults to `http://localhost:3000`                  |
+
+> ⚠️ **`render.yaml` still has `LLM_API_KEY`** — must be updated to `OPENAI_API_KEY` before next Render deploy.
+
+---
+
+## Git Log (Week 2 commits)
+
+```
+c407b81  docs: update current_state.md for end of week 2
+5ef3dad  feat(frontend): project_id state, localStorage hydration, board reload on mount
+145de96  feat(backend): /review persona selection, feedback, accept-tasks flow
+368adbb  feat(backend): kanban column move — real db update + task_history append
+273bee0  feat(backend): /notify real scheduling, reminders db write
+d88ecc8  feat(backend): /stuck two-stage diagnosis, session tokens, diagnosis_sessions write
+4b2a851  feat(backend): /project real implementation — llm, db writes, task_history
+d2b0dd1  feat: sse streaming infrastructure, lift tasks state to App
+22f3515  feat(backend): llm service, context assembly, openai structured output
+```
+
+---
+
+## What Remains for Week 3
+
+| Item                                   | Priority  | Detail                                                                                |
+| -------------------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| **`render.yaml` `OPENAI_API_KEY`**     | 🔴 Must   | Still says `LLM_API_KEY` — breaks next Render deploy                                  |
+| **`/review` accept-tasks real titles** | 🟠 Should | `acceptTasks` uses placeholder titles; frontend must pass `suggested_tasks[]` in body |
+| **Persona picker UI**                  | 🟠 Should | `/review` currently falls back to first persona; need pick-list dialog (SRS NFR-7)    |
+| **Error state styling**                | 🟠 Should | SSE errors surface as plain chat text — no visual distinction from normal messages    |
+| **Reminder delivery UX**               | 🟡 Could  | MVP logs to console + DB; add a toast/banner in UI for demo day                       |
+| **Demo project seeding**               | 🟡 Could  | Pre-seed `task_history` with realistic data for pattern-tracking demo pitch           |
+| **LLM token monitoring**               | ⚠️ Risk   | `/project` + `/review` are expensive; measure cost during first real runs             |
+
+---
+
+## Architectural Rules (immutable — never break)
+
+1. **Every command reads from and writes to Supabase** — no command may hold its own isolated state (PRD Section 7 guardrail).
+2. **All LLM prompt templates live only in `prompts.constants.ts`** — never inline in service code (SRS NFR-14).
+3. **`task_history` is append-only** — no `UPDATE` or `DELETE` against this table, ever.
+4. **All LLM calls go through `LlmService.chat()`** — no feature service calls OpenAI directly.
+5. **One NestJS module per command** — do not merge handlers across modules (SRS NFR-13).
+6. **Secrets never committed** — `.env` locally, Render dashboard in production.
