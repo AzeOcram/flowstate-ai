@@ -31,11 +31,12 @@ export class KanbanService {
       .eq('project_id', id)
       .order('created_at', { ascending: true });
 
-    const p = project as { id: string; name: string; state: string };
+    const p = project as { id: string; name: string };
 
     return {
       id: p.id,
       name: p.name,
+
       tasks: tasks ?? [],
       sessions: [],
     };
@@ -52,6 +53,7 @@ export class KanbanService {
     }
 
     // Fetch current column for task_history from_column
+
     const { data: task, error: fetchError } = await db
       .from('tasks')
       .select('id, column')
@@ -62,7 +64,7 @@ export class KanbanService {
       throw new NotFoundException(`Task ${id} not found.`);
     }
 
-    const t = task as { id: string; column: string };
+    const t = task as { column: string };
     const fromColumn = t.column;
 
     // Update task column

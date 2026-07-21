@@ -83,12 +83,10 @@ export class ContextService {
     ]);
 
     return {
-      tasks: (tasksRes.data ?? []) as ProjectContext['tasks'],
-      taskHistory: (historyRes.data ?? []) as ProjectContext['taskHistory'],
-      diagnosisSessions: (diagnosisRes.data ??
-        []) as ProjectContext['diagnosisSessions'],
-      reviewSessions: (reviewRes.data ??
-        []) as ProjectContext['reviewSessions'],
+      tasks: tasksRes.data ?? [],
+      taskHistory: historyRes.data ?? [],
+      diagnosisSessions: diagnosisRes.data ?? [],
+      reviewSessions: reviewRes.data ?? [],
     };
   }
 

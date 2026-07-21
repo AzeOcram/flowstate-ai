@@ -57,6 +57,7 @@ export class ProjectService {
     let projectId = body.project_id;
     if (!projectId) {
       const projectName = idea.slice(0, 60) || 'Untitled Project';
+
       const { data, error } = await db
         .from('projects')
         .insert({
@@ -71,7 +72,7 @@ export class ProjectService {
           `Failed to create project: ${error?.message ?? 'unknown'}`,
         );
       }
-      projectId = (data as { id: string }).id;
+      projectId = data.id as string;
     }
 
     // 2. Assemble context
@@ -129,13 +130,7 @@ export class ProjectService {
         continue;
       }
 
-      const task = taskData as {
-        id: string;
-        title: string;
-        description: string | null;
-        column: string;
-        created_by_command: string;
-      };
+      const task = taskData;
       insertedTasks.push(task);
 
       // Append task_history row (initial placement)

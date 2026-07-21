@@ -135,6 +135,7 @@ export class StuckService {
     }
 
     // Persist diagnosis_sessions row
+
     const { data, error } = await db
       .from('diagnosis_sessions')
       .insert({
@@ -157,7 +158,7 @@ export class StuckService {
     return {
       block_type: llmResult.block_type,
       response: llmResult.response,
-      session_id: (data as { id: string } | null)?.id ?? null,
+      session_id: (data?.id as string) ?? null,
     };
   }
 }

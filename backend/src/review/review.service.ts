@@ -67,7 +67,7 @@ export class ReviewService {
         .select('id, name, description, prompt_framing')
         .eq('id', body.persona_id)
         .single();
-      persona = data as PersonaRow | null;
+      persona = data;
     }
     if (!persona) {
       const { data } = await db
@@ -75,7 +75,7 @@ export class ReviewService {
         .select('id, name, description, prompt_framing')
         .limit(1)
         .single();
-      persona = data as PersonaRow | null;
+      persona = data;
     }
     if (!persona)
       throw new NotFoundException('No personas found. Run 002_seed.sql.');
@@ -105,6 +105,7 @@ export class ReviewService {
     };
 
     // Persist review_sessions row
+
     const { data: sessionData, error: sessionError } = await db
       .from('review_sessions')
       .insert({
@@ -123,7 +124,7 @@ export class ReviewService {
     }
 
     return {
-      review_session_id: (sessionData as { id: string } | null)?.id ?? null,
+      review_session_id: (sessionData?.id as string) ?? null,
       persona: llmResult.persona,
       feedback: llmResult.feedback,
       suggested_tasks: llmResult.suggested_tasks,
@@ -147,7 +148,7 @@ export class ReviewService {
       throw new NotFoundException(`Review session ${sessionId} not found.`);
     }
 
-    const s = session as { id: string; project_id: string; feedback: string };
+    const s = session;
 
     // We need the suggested tasks — they come from the caller who should pass them
     // For now, build stub tasks from indices (frontend will pass the task objects in Week 3 polish)
@@ -183,14 +184,10 @@ export class ReviewService {
         );
         continue;
       }
-      const t = taskData as {
-        id: string;
-        title: string;
-        column: string;
-        created_by_command: string;
-      };
+      const t = taskData;
       insertedTasks.push(t);
-      insertedIds.push(t.id);
+
+      insertedIds.push(t.id as string);
 
       await db.from('task_history').insert({
         task_id: t.id,

@@ -49,6 +49,7 @@ export class NotifyService {
     }
 
     // Insert reminder row
+
     const { data: reminder, error: reminderError } = await db
       .from('reminders')
       .insert({
@@ -65,11 +66,7 @@ export class NotifyService {
       );
     }
 
-    const r = reminder as {
-      id: string;
-      scheduled_time: string;
-      delivery_status: string;
-    };
+    const r = reminder;
     const delayMs = scheduledDate.getTime() - now.getTime();
 
     // Schedule in-process delivery (MVP — no persistent job queue)
@@ -91,9 +88,11 @@ export class NotifyService {
     }, delayMs);
 
     return {
-      reminder_id: r.id,
-      scheduled_time: r.scheduled_time,
-      delivery_status: r.delivery_status,
+      reminder_id: r.id as string,
+
+      scheduled_time: r.scheduled_time as string,
+
+      delivery_status: r.delivery_status as string,
     };
   }
 }
