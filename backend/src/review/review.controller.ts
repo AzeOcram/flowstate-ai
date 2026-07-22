@@ -28,7 +28,7 @@ export class ReviewController {
   @Post('review/:session_id/accept-tasks')
   acceptTasks(
     @Param('session_id') sessionId: string,
-    @Body() body: { task_indices: number[] },
+    @Body() body: { suggested_tasks: { title: string; description: string }[] },
   ) {
     return this.reviewService.acceptTasks(sessionId, body);
   }

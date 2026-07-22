@@ -32,3 +32,9 @@ export const apiGetProject = (projectId: string): Promise<ProjectStateResponse> 
 
 export const apiGetPersonas = (): Promise<PersonasResponse> =>
   client.get('/api/personas').then((r) => r.data);
+
+export const apiAcceptReviewTasks = (
+  sessionId: string,
+  body: { suggested_tasks: { title: string; description: string }[] },
+): Promise<{ tasks: Task[] }> =>
+  client.post(`/api/review/${sessionId}/accept-tasks`, body).then((r) => r.data);

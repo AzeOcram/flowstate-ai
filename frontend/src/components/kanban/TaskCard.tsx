@@ -1,19 +1,83 @@
 import type { Task } from '../../api/types';
+import { Calendar, User, CheckCircle2 } from 'lucide-react';
 
 interface Props {
   task: Task;
 }
 
 export default function TaskCard({ task }: Props) {
+  // Deterministic fake data for the UI
+  const categoryStr =
+    task.created_by_command === 'project'
+      ? 'Planning'
+      : task.created_by_command === 'review'
+        ? 'Reviewing'
+        : 'Writing';
+  const categoryColor =
+    categoryStr === 'Writing'
+      ? 'bg-purple-500'
+      : categoryStr === 'Planning'
+        ? 'bg-cyan-500'
+        : 'bg-pink-500';
+
+  const stuckTag = task.title.length % 2 === 0 ? 'Overwhelm' : 'No Direction';
+  const progress = (task.title.length * 7) % 100;
+
   return (
-    <div className="bg-white rounded-lg border border-gray-200 px-3 py-2.5 shadow-sm cursor-grab active:cursor-grabbing select-none">
-      <p className="text-sm font-medium text-gray-800 leading-snug">{task.title}</p>
-      {task.description && (
-        <p className="text-xs text-gray-400 mt-1 leading-snug line-clamp-2">{task.description}</p>
+    <div className="bg-brand-surface rounded-xl border border-brand-border p-4 shadow-sm cursor-grab active:cursor-grabbing select-none hover:border-brand-primary/50 transition-colors group">
+      {/* Title */}
+      <div className="flex items-start gap-2 mb-3">
+        {task.column === 'done' && (
+          <CheckCircle2 size={18} className="text-green-500 flex-shrink-0 mt-0.5" />
+        )}
+        <h3
+          className={`font-medium text-[15px] leading-snug ${task.column === 'done' ? 'text-gray-400 line-through' : 'text-gray-200'}`}
+        >
+          {task.title}
+        </h3>
+      </div>
+
+      {/* Category Tag */}
+      <div className="flex items-center gap-2 mb-4">
+        <div className={`w-2 h-2 rounded-full ${categoryColor}`}></div>
+        <span className="text-xs text-gray-400">{categoryStr}</span>
+      </div>
+
+      {/* Conditional: Progress Bar (In Progress) */}
+      {task.column === 'in_progress' && (
+        <div className="mb-4">
+          <div className="flex justify-between text-xs text-gray-500 mb-1.5">
+            <span>Progress</span>
+            <span>{progress}%</span>
+          </div>
+          <div className="h-1.5 w-full bg-brand-bg rounded-full overflow-hidden">
+            <div
+              className="h-full bg-brand-primary rounded-full"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
       )}
-      <span className="mt-2 inline-block text-[10px] font-medium uppercase tracking-wide text-indigo-500">
-        /{task.created_by_command}
-      </span>
+
+      {/* Conditional: Stuck Pill (Stuck) */}
+      {task.column === 'stuck' && (
+        <div className="mb-4">
+          <span className="inline-block px-2.5 py-1 bg-red-900/30 text-red-400 text-[10px] font-semibold rounded-md border border-red-900/50">
+            {stuckTag}
+          </span>
+        </div>
+      )}
+
+      {/* Footer */}
+      <div className="flex items-center justify-between mt-auto">
+        <div className="flex items-center gap-1.5 text-gray-500 text-xs">
+          <Calendar size={12} />
+          <span>Jul 20</span> {/* Hardcoded for UI mockup match */}
+        </div>
+        <div className="w-6 h-6 rounded-full border border-brand-border bg-brand-bg flex items-center justify-center text-gray-400 group-hover:text-white transition-colors">
+          <User size={12} />
+        </div>
+      </div>
     </div>
   );
 }

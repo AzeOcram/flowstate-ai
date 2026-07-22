@@ -133,7 +133,7 @@ export class ReviewService {
 
   async acceptTasks(
     sessionId: string,
-    body: { task_indices: number[] },
+    body: { suggested_tasks: { title: string; description: string }[] },
   ): Promise<unknown> {
     const db = this.supabase.db;
 
@@ -150,11 +150,8 @@ export class ReviewService {
 
     const s = session;
 
-    // We need the suggested tasks — they come from the caller who should pass them
-    // For now, build stub tasks from indices (frontend will pass the task objects in Week 3 polish)
-    // This is wired enough for the acceptance flow
-    this.logger.warn(
-      `acceptTasks called for session ${sessionId} with indices ${body.task_indices.join(',')}`,
+    this.logger.log(
+      `acceptTasks called for session ${sessionId} with ${body.suggested_tasks.length} tasks`,
     );
 
     const insertedTasks: {
@@ -165,13 +162,15 @@ export class ReviewService {
     }[] = [];
     const insertedIds: string[] = [];
 
-    for (const idx of body.task_indices) {
+    for (const suggestedTask of body.suggested_tasks) {
       const { data: taskData, error: taskError } = await db
         .from('tasks')
         .insert({
           project_id: s.project_id,
-          title: `Review task ${idx + 1}`,
-          description: `Accepted from review session ${sessionId}`,
+          title: suggestedTask.title,
+          description:
+            suggestedTask.description ||
+            `Accepted from review session ${sessionId}`,
           column: 'todo',
           created_by_command: 'review',
         })

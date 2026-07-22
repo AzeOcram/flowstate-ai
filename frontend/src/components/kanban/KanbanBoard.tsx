@@ -5,15 +5,63 @@ import type { Task } from '../../api/types';
 
 type ColumnId = 'todo' | 'in_progress' | 'stuck' | 'done';
 
-const COLUMNS: { id: ColumnId; title: string; accentClass: string }[] = [
-  { id: 'todo', title: 'To Do', accentClass: 'bg-gray-200 text-gray-600' },
-  { id: 'in_progress', title: 'In Progress', accentClass: 'bg-blue-100 text-blue-700' },
-  { id: 'stuck', title: 'Stuck', accentClass: 'bg-red-100 text-red-700' },
-  { id: 'done', title: 'Done', accentClass: 'bg-green-100 text-green-700' },
+const COLUMNS: {
+  id: ColumnId;
+  title: string;
+  subtext: string;
+  config: { wrapper: string; header: string; pill: string; addBtn: string; hover: string };
+}[] = [
+  {
+    id: 'todo',
+    title: 'To Do',
+    subtext: 'Plan and organize tasks to get started.',
+    config: {
+      wrapper: 'bg-[#131724] border-[#1e2740]',
+      header: 'text-blue-200',
+      pill: 'bg-blue-900/30 text-blue-300',
+      addBtn: 'border-[#1e2740] hover:bg-[#1a2035] text-blue-400',
+      hover: 'bg-[#161a29]',
+    },
+  },
+  {
+    id: 'in_progress',
+    title: 'In Progress',
+    subtext: "Tasks you're currently working on.",
+    config: {
+      wrapper: 'bg-[#151a2a] border-blue-900/50',
+      header: 'text-blue-300',
+      pill: 'bg-blue-900/40 text-blue-300',
+      addBtn: 'border-blue-900/50 hover:bg-[#1c223a] text-blue-400',
+      hover: 'bg-[#181e30]',
+    },
+  },
+  {
+    id: 'stuck',
+    title: 'Stuck',
+    subtext: "Tasks you're blocked on. Let's figure it out.",
+    config: {
+      wrapper: 'bg-[#181315] border-red-900/40',
+      header: 'text-red-300',
+      pill: 'bg-red-900/40 text-red-300',
+      addBtn: 'border-red-900/40 hover:bg-[#201518] text-red-400',
+      hover: 'bg-[#1a1518]',
+    },
+  },
+  {
+    id: 'done',
+    title: 'Completed',
+    subtext: 'Nice work! Completed tasks live here.',
+    config: {
+      wrapper: 'bg-[#111917] border-green-900/40',
+      header: 'text-green-300',
+      pill: 'bg-green-900/40 text-green-300',
+      addBtn: 'border-green-900/40 hover:bg-[#15201c] text-green-400',
+      hover: 'bg-[#141d1a]',
+    },
+  },
 ];
 
 interface Props {
-  /** Controlled tasks from App.tsx — drives both chat and kanban */
   tasks: Task[];
   onTasksChange: (tasks: Task[]) => void;
 }
@@ -44,26 +92,16 @@ export default function KanbanBoard({ tasks, onTasksChange }: Props) {
   }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Board header */}
-      <div className="px-6 py-3 border-b border-gray-200 bg-white">
-        <h2 className="text-base font-semibold text-gray-900">Project Board</h2>
-        <p className="text-xs text-gray-400 mt-0.5">
-          {tasks.length === 0
-            ? 'No tasks yet — run /project to seed the board'
-            : `${tasks.length} task${tasks.length !== 1 ? 's' : ''}`}
-        </p>
-      </div>
-
-      {/* Columns */}
+    <div className="h-full flex flex-col">
       <DragDropContext onDragEnd={onDragEnd}>
-        <div className="flex flex-1 gap-3 overflow-x-auto p-4">
+        <div className="flex flex-1 gap-5 overflow-x-auto p-4 items-start h-full pb-8">
           {COLUMNS.map((col) => (
             <KanbanColumn
               key={col.id}
               columnId={col.id}
               title={col.title}
-              accentClass={col.accentClass}
+              subtext={col.subtext}
+              config={col.config}
               tasks={tasks.filter((t) => t.column === col.id)}
             />
           ))}
