@@ -27,7 +27,9 @@ export class KanbanService {
 
     const { data: tasks } = await db
       .from('tasks')
-      .select('id, title, description, column, created_by_command, created_at')
+      .select(
+        'id, title, description, column, created_by_command, created_at, category, progress, diagnosis_sessions(block_type)',
+      )
       .eq('project_id', id)
       .order('created_at', { ascending: true });
 

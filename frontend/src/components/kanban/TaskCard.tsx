@@ -6,22 +6,24 @@ interface Props {
 }
 
 export default function TaskCard({ task }: Props) {
-  // Deterministic fake data for the UI
-  const categoryStr =
-    task.created_by_command === 'project'
-      ? 'Planning'
-      : task.created_by_command === 'review'
-        ? 'Reviewing'
-        : 'Writing';
+  const categoryStr = task.category || 'General';
   const categoryColor =
     categoryStr === 'Writing'
       ? 'bg-purple-500'
       : categoryStr === 'Planning'
         ? 'bg-cyan-500'
-        : 'bg-pink-500';
+        : categoryStr === 'Reviewing'
+          ? 'bg-pink-500'
+          : 'bg-gray-500';
 
-  const stuckTag = task.title.length % 2 === 0 ? 'Overwhelm' : 'No Direction';
-  const progress = (task.title.length * 7) % 100;
+  const stuckTag = task.diagnosis_sessions?.block_type || 'Unknown Block';
+  const progress = task.progress || 0;
+
+  const dateStr = task.created_at
+    ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+        new Date(task.created_at),
+      )
+    : 'New';
 
   return (
     <div className="bg-brand-surface rounded-xl border border-brand-border p-4 shadow-sm cursor-grab active:cursor-grabbing select-none hover:border-brand-primary/50 transition-colors group">
@@ -72,7 +74,7 @@ export default function TaskCard({ task }: Props) {
       <div className="flex items-center justify-between mt-auto">
         <div className="flex items-center gap-1.5 text-gray-500 text-xs">
           <Calendar size={12} />
-          <span>Jul 20</span> {/* Hardcoded for UI mockup match */}
+          <span>{dateStr}</span>
         </div>
         <div className="w-6 h-6 rounded-full border border-brand-border bg-brand-bg flex items-center justify-center text-gray-400 group-hover:text-white transition-colors">
           <User size={12} />

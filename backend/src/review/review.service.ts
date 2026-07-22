@@ -159,6 +159,7 @@ export class ReviewService {
       title: string;
       column: string;
       created_by_command: string;
+      category: string;
     }[] = [];
     const insertedIds: string[] = [];
 
@@ -173,8 +174,9 @@ export class ReviewService {
             `Accepted from review session ${sessionId}`,
           column: 'todo',
           created_by_command: 'review',
+          category: 'Reviewing',
         })
-        .select('id, title, column, created_by_command')
+        .select('id, title, column, created_by_command, category')
         .single();
 
       if (taskError || !taskData) {

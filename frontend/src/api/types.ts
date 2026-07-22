@@ -40,6 +40,10 @@ export interface Task {
   description?: string;
   column: 'todo' | 'in_progress' | 'stuck' | 'done';
   created_by_command: 'project' | 'review' | 'manual';
+  category?: string;
+  progress?: number;
+  diagnosis_sessions?: { block_type: string };
+  created_at?: string;
 }
 
 export interface ProjectStateResponse {

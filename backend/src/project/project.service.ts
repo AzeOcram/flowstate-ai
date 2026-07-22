@@ -15,8 +15,12 @@ const PROJECT_SCHEMA = {
         properties: {
           title: { type: 'string' },
           description: { type: 'string' },
+          category: {
+            type: 'string',
+            enum: ['Planning', 'Writing', 'Reviewing'],
+          },
         },
-        required: ['title', 'description'],
+        required: ['title', 'description', 'category'],
         additionalProperties: false,
       },
     },
@@ -108,6 +112,7 @@ export class ProjectService {
       description: string | null;
       column: string;
       created_by_command: string;
+      category: string;
     }[] = [];
 
     for (const t of llmResult.tasks) {
@@ -119,8 +124,9 @@ export class ProjectService {
           description: t.description ?? null,
           column: 'todo',
           created_by_command: 'project',
+          category: t.category,
         })
-        .select('id, title, description, column, created_by_command')
+        .select('id, title, description, column, created_by_command, category')
         .single();
 
       if (taskError || !taskData) {
