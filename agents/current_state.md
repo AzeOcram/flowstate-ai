@@ -1,6 +1,6 @@
-# FlowState AI — Current State (End of Week 2)
+# FlowState AI — Current State (Week 3 - Chat Persistence & Projects Management)
 
-> **Last updated:** End of Week 2 sprint  
+> **Last updated:** Week 3 sprint  
 > **Branch:** `main` — no uncommitted changes  
 > **Builds:** backend `nest build` ✅ · frontend `tsc -b && vite build` ✅ · LlmService tests 5/5 ✅  
 > **Purpose:** Reference document for Bob. Read this before making any changes.
@@ -83,18 +83,23 @@ flowstate-ai/                        ← npm workspaces root
 
 All endpoints are **real** — no stubs remain.
 
-| Method       | Path                           | Controller / Service                         | Behaviour                                                                                                                    |
-| ------------ | ------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `POST` (SSE) | `/api/project`                 | ProjectController → ProjectService.invoke    | Creates `projects` row if no `project_id`; LLM task breakdown; inserts `tasks` + `task_history`; streams `thinking → result` |
-| `POST` (SSE) | `/api/stuck`                   | StuckController → StuckService.stage1        | LLM diagnostic questions; stores Stage 1 session in-memory (10-min TTL); streams result                                      |
-| `POST`       | `/api/stuck/respond`           | StuckController → StuckService.stage2        | Retrieves session token; LLM classifies block_type; validates enum; inserts `diagnosis_sessions`; returns response           |
-| `POST` (SSE) | `/api/review`                  | ReviewController → ReviewService.invoke      | Fetches persona (by ID or first); LLM feedback with persona framing; inserts `review_sessions`; streams result               |
-| `GET`        | `/api/personas`                | ReviewController → ReviewService.getPersonas | Reads `personas` table; returns `{ personas: [{id, name, description}] }`                                                    |
-| `POST`       | `/api/review/:id/accept-tasks` | ReviewController → ReviewService.acceptTasks | Inserts accepted tasks into `tasks` + `task_history`; updates `review_sessions.generated_task_ids`                           |
-| `POST`       | `/api/notify`                  | NotifyController → NotifyService.schedule    | Validates task exists + time is future; inserts `reminders`; `setTimeout` fires delivery update                              |
-| `PATCH`      | `/api/tasks/:id/column`        | KanbanController → KanbanService.moveColumn  | Reads `from_column`; updates `tasks.column`; appends `task_history` row (append-only)                                        |
-| `GET`        | `/api/projects/:id`            | KanbanController → KanbanService.getProject  | Real Supabase query: `projects` + `tasks` by project_id                                                                      |
-| `GET`        | `/health`                      | main.ts inline                               | `{ status: "ok" }` — used by Render health check                                                                             |
+| Method       | Path                           | Controller / Service                         | Behaviour                                                                                                              |
+| ------------ | ------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `POST` (SSE) | `/api/project`                 | ProjectController → ProjectService.invoke    | Creates `projects` row if no `project_id`; LLM task breakdown; streams `thinking → result`                             |
+| `POST` (SSE) | `/api/stuck`                   | StuckController → StuckService.stage1        | LLM diagnostic questions; stores Stage 1 session in-memory (10-min TTL); streams result                                |
+| `POST`       | `/api/stuck/respond`           | StuckController → StuckService.stage2        | Retrieves session token; LLM classifies block_type; validates enum; inserts `diagnosis_sessions`; returns response     |
+| `POST` (SSE) | `/api/review`                  | ReviewController → ReviewService.invoke      | Fetches persona (by ID or first); LLM feedback with persona framing; inserts `review_sessions`; streams result         |
+| `GET`        | `/api/personas`                | ReviewController → ReviewService.getPersonas | Reads `personas` table; returns `{ personas: [{id, name, description}] }`                                              |
+| `POST`       | `/api/review/:id/accept-tasks` | ReviewController → ReviewService.acceptTasks | Inserts accepted tasks into `tasks` + `task_history`; updates `review_sessions.generated_task_ids`                     |
+| `POST`       | `/api/notify`                  | NotifyController → NotifyService.schedule    | Validates task exists + time is future; inserts `reminders`; `setTimeout` fires delivery update                        |
+| `GET`        | `/api/projects`                | KanbanController → KanbanService.getProjects | Real Supabase query: fetch all projects for the logged in user                                                         |
+| `GET`        | `/api/projects/:id`            | KanbanController → KanbanService.getProject  | Real Supabase query: `projects` + `tasks` by project_id                                                                |
+| `DELETE`     | `/api/projects/:id`            | KanbanController → KanbanService.deleteProj  | Real Supabase query: Deletes project, cascades to chat_messages, tasks, task_history                                   |
+| `PATCH`      | `/api/tasks/:id/column`        | KanbanController → KanbanService.moveColumn  | Reads `from_column`; updates `tasks.column`; appends `task_history` row (append-only)                                  |
+| `GET`        | `/api/chat`                    | ChatController → ChatService.getHistory      | Fetches chat history from `chat_messages` for a given `project_id` or `null` for unassigned                            |
+| `DELETE`     | `/api/chat`                    | ChatController → ChatService.clearHistory    | Deletes chat history from `chat_messages` for a given `project_id` or `null`                                           |
+| `POST` (SSE) | `/api/chat`                    | ChatController → ChatService.processMessage  | Processes intent, reads/writes to `chat_messages` for memory, delegates to specialized services (Project/Stuck/Review) |
+| `GET`        | `/health`                      | main.ts inline                               | `{ status: "ok" }` — used by Render health check                                                                       |
 
 ### Global DI Modules
 
@@ -140,8 +145,10 @@ All endpoints are **real** — no stubs remain.
 | Quick-reply tap   | `POST /api/stuck/respond` (axios) | Clears buttons; appends Stage 2 block_type + response to chat             |
 | `/review <work>`  | SSE via `streamCommand`           | Shows feedback + suggested task titles in chat (no accept flow in UI yet) |
 | `/notify <time>`  | `POST /api/notify` (axios)        | Shows confirmation with scheduled_time + delivery_status                  |
+| Delete Project    | `DELETE /api/projects/:id`        | Prompts confirmation, deletes project, resets state                       |
+| Clear Chat        | `DELETE /api/chat`                | Prompts confirmation, deletes chat history, resets messages array         |
 
-**Guards:** commands other than `/project` are blocked with a prompt if `projectId` is null. Non-command input shows a help hint.
+**Guards:** commands other than `/project` are blocked with a prompt if `projectId` is null. Non-command input shows a help hint. Chat messages are persisted to DB.
 
 ### `KanbanBoard.tsx`
 
@@ -163,8 +170,10 @@ All endpoints are **real** — no stubs remain.
 | `/review/:id/accept-tasks`        | `tasks` + `task_history` | `created_by_command='review'`; updates `review_sessions.generated_task_ids` |
 | `/notify`                         | `reminders`              | `delivery_status='pending'` → `'delivered'` on setTimeout fire              |
 | `PATCH /tasks/:id/column`         | `tasks` + `task_history` | `task_history` is append-only — never updated or deleted                    |
+| Any Chat interaction              | `chat_messages`          | Persistent chat memory per project / globally                               |
+| `DELETE /projects/:id`            | `projects`               | Cascades to `chat_messages`, `tasks`, etc.                                  |
 
-Schema unchanged from Week 1. Tables: `users`, `projects`, `personas`, `tasks`, `task_history`, `diagnosis_sessions`, `review_sessions`, `reminders`.
+Schema updated in Week 3. Tables: `users`, `projects`, `personas`, `tasks`, `task_history`, `diagnosis_sessions`, `review_sessions`, `reminders`, `chat_messages`.
 
 ---
 
@@ -183,9 +192,10 @@ Schema unchanged from Week 1. Tables: `users`, `projects`, `personas`, `tasks`, 
 
 ---
 
-## Git Log (Week 2 commits)
+## Git Log (Week 3 commits)
 
 ```
+xxxxxxx  feat: chat history persistence to DB, clear chat UI, delete project cascade, and intent classification
 c407b81  docs: update current_state.md for end of week 2
 5ef3dad  feat(frontend): project_id state, localStorage hydration, board reload on mount
 145de96  feat(backend): /review persona selection, feedback, accept-tasks flow

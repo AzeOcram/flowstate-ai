@@ -42,3 +42,12 @@ export const apiAcceptReviewTasks = (
   body: { suggested_tasks: { title: string; description: string }[] },
 ): Promise<{ tasks: Task[] }> =>
   client.post(`/api/review/${sessionId}/accept-tasks`, body).then((r) => r.data);
+
+export const apiGetChatHistory = (projectId?: string): Promise<any[]> =>
+  client.get(`/api/chat${projectId ? `?project_id=${projectId}` : ''}`).then((r) => r.data);
+
+export const apiAcceptProjectTasks = (body: { project_id: string; tasks: any[] }): Promise<any> =>
+  client.post('/api/project/accept', body).then((r) => r.data);
+
+export const apiClearHistory = (projectId?: string): Promise<{ success: boolean }> =>
+  client.delete(`/api/chat${projectId ? `?project_id=${projectId}` : ''}`).then((r) => r.data);

@@ -52,11 +52,11 @@ export class ProjectService {
     private readonly supabase: SupabaseService,
   ) {}
 
-  async invoke(body: {
+  async proposeProject(body: {
     idea?: string;
     branch?: 'new' | 'existing';
     project_id?: string;
-  }): Promise<unknown> {
+  }) {
     const db = this.supabase.db;
     const idea = body.idea ?? '';
     const branch = body.branch ?? 'new';
@@ -97,7 +97,7 @@ export class ProjectService {
     }
 
     // 2. Assemble context
-    const ctx = await this.context.getProjectContext(projectId);
+    const ctx = await this.context.getProjectContext(projectId as string);
     const contextStr = this.context.formatContextForPrompt(ctx);
 
     // 3. Build user message
@@ -130,17 +130,20 @@ export class ProjectService {
         .eq('id', projectId);
     }
 
-    // 5. Insert tasks + task_history
-    const insertedTasks: {
-      id: string;
-      title: string;
-      description: string | null;
-      column: string;
-      created_by_command: string;
-      category: string;
-    }[] = [];
+    return {
+      branch: llmResult.branch,
+      title: llmResult.title,
+      tasks: llmResult.tasks.map((t) => ({ ...t, project_id: projectId })),
+      gaps: llmResult.gaps,
+      project_id: projectId,
+    };
+  }
 
-    for (const t of llmResult.tasks) {
+  async acceptProjectTasks(projectId: string, tasks: any[]) {
+    const db = this.supabase.db;
+    const insertedTasks: any[] = [];
+
+    for (const t of tasks) {
       const { data: taskData, error: taskError } = await db
         .from('tasks')
         .insert({
@@ -149,7 +152,7 @@ export class ProjectService {
           description: t.description ?? null,
           column: 'todo',
           created_by_command: 'project',
-          category: t.category,
+          category: t.category || 'Planning',
         })
         .select('id, title, description, column, created_by_command, category')
         .single();
@@ -173,9 +176,7 @@ export class ProjectService {
     }
 
     return {
-      branch: llmResult.branch,
       tasks: insertedTasks,
-      gaps: llmResult.gaps,
       project_id: projectId,
     };
   }

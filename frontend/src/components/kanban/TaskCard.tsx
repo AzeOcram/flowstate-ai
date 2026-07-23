@@ -32,20 +32,21 @@ export default function TaskCard({ task, onUpdateTask, onDeleteTask }: Props) {
     : 'New';
 
   return (
-    <div className="bg-brand-surface rounded-xl border border-brand-border p-4 shadow-sm hover:border-brand-primary/50 transition-colors group relative">
+    <div
+      className="bg-brand-surface rounded-xl border border-brand-border p-4 shadow-sm hover:border-brand-primary/50 transition-colors group relative cursor-pointer"
+      onClick={() => setIsEditingFull(true)}
+    >
       {/* Actions (visible on hover) */}
-      <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
+      <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 z-10">
         <button
-          onClick={() => setIsEditingFull(true)}
-          className="text-gray-400 hover:text-brand-primary p-1 bg-brand-bg rounded-md"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDeleteTask?.(task.id);
+          }}
+          className="text-gray-400 hover:text-red-500 p-1.5 bg-brand-bg rounded-md"
+          title="Delete Task"
         >
-          <Edit2 size={12} />
-        </button>
-        <button
-          onClick={() => onDeleteTask?.(task.id)}
-          className="text-gray-400 hover:text-red-500 p-1 bg-brand-bg rounded-md"
-        >
-          <Trash2 size={12} />
+          <Trash2 size={14} />
         </button>
       </div>
 

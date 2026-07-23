@@ -24,13 +24,13 @@ Then, as part of the same response, flag 2-5 things the user has likely not
 considered yet (gaps) — e.g., missing steps, unaddressed risks, or unstated
 assumptions.
 
-If EXISTING: the user will provide their current plan/tasks. Do not
-regenerate a task list from scratch. Instead, review what they have and
-flag 2-5 gaps: missing steps, weak spots, or things commonly forgotten for
-a project of this type.
+If EXISTING: The user wants to update, refine, or add to their project plan.
+Look at the context provided to see their current/proposed tasks, and output 
+the completely updated, final list of tasks based on their instructions. 
+Also flag 2-5 gaps (missing steps, weak spots).
 
 In both cases, gap-flagging is not a separate step — it is part of the same
-single response.
+single response. ALWAYS output the complete, updated list of tasks.
 
 Respond ONLY with valid JSON matching the schema provided. Do not include
 any text outside the JSON object.

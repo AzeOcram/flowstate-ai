@@ -32,6 +32,12 @@ export interface ProjectContext {
     feedback: string;
     created_at: string;
   }[];
+  chatHistory: {
+    role: string;
+    text: string;
+    metadata: any;
+    created_at: string;
+  }[];
 }
 
 @Injectable()
@@ -45,48 +51,57 @@ export class ContextService {
   async getProjectContext(projectId: string): Promise<ProjectContext> {
     const db = this.supabase.db;
 
-    const [tasksRes, historyRes, diagnosisRes, reviewRes] = await Promise.all([
-      db
-        .from('tasks')
-        .select(
-          'id, title, description, column, created_by_command, created_at',
-        )
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: true }),
+    const [tasksRes, historyRes, diagnosisRes, reviewRes, chatRes] =
+      await Promise.all([
+        db
+          .from('tasks')
+          .select(
+            'id, title, description, column, created_by_command, created_at',
+          )
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: true }),
 
-      db
-        .from('task_history')
-        .select('task_id, from_column, to_column, changed_at')
-        .in(
-          'task_id',
-          // sub-select task IDs for this project; fall back to empty array if no tasks yet
-          (
-            await db.from('tasks').select('id').eq('project_id', projectId)
-          ).data?.map((t: { id: string }) => t.id) ?? [],
-        )
-        .order('changed_at', { ascending: false })
-        .limit(50),
+        db
+          .from('task_history')
+          .select('task_id, from_column, to_column, changed_at')
+          .in(
+            'task_id',
+            // sub-select task IDs for this project; fall back to empty array if no tasks yet
+            (
+              await db.from('tasks').select('id').eq('project_id', projectId)
+            ).data?.map((t: { id: string }) => t.id) ?? [],
+          )
+          .order('changed_at', { ascending: false })
+          .limit(50),
 
-      db
-        .from('diagnosis_sessions')
-        .select(
-          'id, task_id, questions_asked, answers, block_type, response_given, created_at',
-        )
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false }),
+        db
+          .from('diagnosis_sessions')
+          .select(
+            'id, task_id, questions_asked, answers, block_type, response_given, created_at',
+          )
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: false }),
 
-      db
-        .from('review_sessions')
-        .select('id, task_id, persona_id, feedback, created_at')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false }),
-    ]);
+        db
+          .from('review_sessions')
+          .select('id, task_id, persona_id, feedback, created_at')
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: false }),
+
+        db
+          .from('chat_messages')
+          .select('role, text, metadata, created_at')
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: false })
+          .limit(10),
+      ]);
 
     return {
       tasks: tasksRes.data ?? [],
       taskHistory: historyRes.data ?? [],
       diagnosisSessions: diagnosisRes.data ?? [],
       reviewSessions: reviewRes.data ?? [],
+      chatHistory: chatRes.data?.reverse() ?? [], // Reverse so oldest is first
     };
   }
 
@@ -126,6 +141,19 @@ export class ContextService {
 
     if (ctx.reviewSessions.length > 0) {
       lines.push(`Prior review sessions: ${ctx.reviewSessions.length}`);
+    }
+
+    if (ctx.chatHistory.length > 0) {
+      lines.push(`\nRecent Chat Context:\n---`);
+      ctx.chatHistory.forEach((msg) => {
+        lines.push(`${msg.role.toUpperCase()}: ${msg.text}`);
+        if (msg.metadata?.suggestedTasks) {
+          lines.push(
+            `(AI proposed tasks: ${msg.metadata.suggestedTasks.map((t: any) => t.title).join(', ')})`,
+          );
+        }
+      });
+      lines.push(`---`);
     }
 
     return lines.length > 0 ? lines.join('\n') : 'No prior project context.';
