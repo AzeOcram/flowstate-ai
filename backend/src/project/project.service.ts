@@ -8,6 +8,10 @@ const PROJECT_SCHEMA = {
   type: 'object',
   properties: {
     branch: { type: 'string', enum: ['new', 'existing'] },
+    title: {
+      type: 'string',
+      description: 'A concise 2-5 word summary title for the project',
+    },
     tasks: {
       type: 'array',
       items: {
@@ -57,9 +61,22 @@ export class ProjectService {
     const idea = body.idea ?? '';
     const branch = body.branch ?? 'new';
 
-    // 1. Create project row if not provided
+    // 1. Create project row if not provided or if provided but deleted
     let projectId = body.project_id;
-    if (!projectId) {
+    let needsCreation = !projectId;
+
+    if (projectId) {
+      const { data: existingProject } = await db
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .single();
+      if (!existingProject) {
+        needsCreation = true;
+      }
+    }
+
+    if (needsCreation) {
       const projectName = idea.slice(0, 60) || 'Untitled Project';
 
       const { data, error } = await db
@@ -94,6 +111,7 @@ export class ProjectService {
       PROJECT_SCHEMA,
     )) as {
       branch: string;
+      title?: string;
       tasks: { title: string; description: string; category: string }[];
       gaps: { description: string }[];
     };
@@ -103,6 +121,13 @@ export class ProjectService {
       throw new Error(
         'LLM returned no tasks for a new project. Please try again.',
       );
+    }
+
+    if (llmResult.title) {
+      await db
+        .from('projects')
+        .update({ name: llmResult.title })
+        .eq('id', projectId);
     }
 
     // 5. Insert tasks + task_history

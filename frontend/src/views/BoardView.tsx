@@ -4,8 +4,9 @@ import KanbanBoard from '../components/kanban/KanbanBoard';
 import { getProject } from '../api/projects';
 import { createTask, updateTask, deleteTask } from '../api/tasks';
 import type { Task } from '../api/types';
-import { Search, SlidersHorizontal, Plus, Sparkles, Send } from 'lucide-react';
+import { Search, SlidersHorizontal, Plus, Sparkles, Send, Trash2 } from 'lucide-react';
 import NewTaskModal from '../components/ui/NewTaskModal';
+import { deleteProject } from '../api/projects';
 
 export default function BoardView() {
   const { projectId } = useParams();
@@ -70,6 +71,29 @@ export default function BoardView() {
     }
   };
 
+  const handleDeleteProject = async () => {
+    if (!projectId) return;
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this project? All tasks will be permanently removed.',
+    );
+    if (!confirmed) return;
+
+    try {
+      await deleteProject(projectId);
+
+      const currentStored = localStorage.getItem('flowstate_project_id');
+      if (currentStored === projectId) {
+        localStorage.removeItem('flowstate_project_id');
+      }
+
+      window.dispatchEvent(new CustomEvent('projectCreated'));
+      navigate('/board');
+    } catch (err) {
+      console.error(err);
+      alert('Failed to delete project. Please try again.');
+    }
+  };
+
   const filteredTasks = tasks
     .filter((t) => t.title.toLowerCase().includes(filterText.toLowerCase()))
     .sort((a, b) => {
@@ -117,13 +141,22 @@ export default function BoardView() {
               </select>
             </div>
 
-            <button
-              onClick={() => handleOpenNewTask('todo')}
-              className="bg-brand-primary hover:bg-brand-primary/90 text-white px-4 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 shadow-lg shadow-brand-primary/20"
-            >
-              <Plus size={16} />
-              New Task
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleDeleteProject}
+                className="text-gray-400 hover:text-red-500 hover:bg-red-500/10 p-2 rounded-lg transition-colors flex items-center justify-center"
+                title="Delete Project"
+              >
+                <Trash2 size={16} />
+              </button>
+              <button
+                onClick={() => handleOpenNewTask('todo')}
+                className="bg-brand-primary hover:bg-brand-primary/90 text-white px-4 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 shadow-lg shadow-brand-primary/20"
+              >
+                <Plus size={16} />
+                New Task
+              </button>
+            </div>
           </>
         ) : (
           <div className="flex items-center">

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Delete } from '@nestjs/common';
 import { KanbanService } from './kanban.service';
 
 @Controller('api')
@@ -15,6 +15,12 @@ export class KanbanController {
   @Get('projects/:id')
   getProject(@Param('id') id: string) {
     return this.kanbanService.getProject(id);
+  }
+
+  /** DELETE /api/projects/:id — delete a project and all its tasks */
+  @Delete('projects/:id')
+  deleteProject(@Param('id') id: string) {
+    return this.kanbanService.deleteProject(id);
   }
 
   /** PATCH /api/tasks/:id/column — move a task, writes task_history */

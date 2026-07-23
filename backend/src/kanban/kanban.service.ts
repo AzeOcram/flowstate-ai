@@ -59,6 +59,33 @@ export class KanbanService {
     };
   }
 
+  async deleteProject(id: string): Promise<unknown> {
+    const db = this.supabase.db;
+
+    // Delete tasks first (cascade may be configured, but doing this explicitly ensures safety)
+    const { error: tasksError } = await db
+      .from('tasks')
+      .delete()
+      .eq('project_id', id);
+    if (tasksError) {
+      throw new BadRequestException(
+        `Failed to delete tasks: ${tasksError.message}`,
+      );
+    }
+
+    const { error: projectError } = await db
+      .from('projects')
+      .delete()
+      .eq('id', id);
+    if (projectError) {
+      throw new BadRequestException(
+        `Failed to delete project: ${projectError.message}`,
+      );
+    }
+
+    return { success: true, deleted_project_id: id };
+  }
+
   async moveColumn(
     id: string,
     body: { column?: string; position?: number },

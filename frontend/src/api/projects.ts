@@ -17,3 +17,10 @@ export const getProject = async (id: string): Promise<ProjectStateResponse> => {
   const { data } = await client.get<ProjectStateResponse>(`/api/projects/${id}`);
   return data;
 };
+
+export const deleteProject = async (
+  id: string,
+): Promise<{ success: true; deleted_project_id: string }> => {
+  const { data } = await client.delete(`/api/projects/${id}`);
+  return data;
+};
