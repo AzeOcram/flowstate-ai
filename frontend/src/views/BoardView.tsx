@@ -4,7 +4,7 @@ import KanbanBoard from '../components/kanban/KanbanBoard';
 import { getProject } from '../api/projects';
 import { createTask, updateTask, deleteTask } from '../api/tasks';
 import type { Task } from '../api/types';
-import { Search, SlidersHorizontal, Plus, Sparkles, Send, Trash2 } from 'lucide-react';
+import { Search, Plus, Sparkles, Send, Trash2 } from 'lucide-react';
 import NewTaskModal from '../components/ui/NewTaskModal';
 import { deleteProject } from '../api/projects';
 
@@ -132,7 +132,9 @@ export default function BoardView() {
               </div>
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                onChange={(e) =>
+                  setSortBy(e.target.value as unknown as 'manual' | 'date' | 'progress')
+                }
                 className="bg-brand-bg border border-brand-border rounded-lg px-3 py-1.5 text-sm text-gray-300 focus:outline-none focus:border-brand-primary"
               >
                 <option value="manual">Sort by Manual</option>

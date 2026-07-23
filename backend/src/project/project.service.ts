@@ -139,9 +139,9 @@ export class ProjectService {
     };
   }
 
-  async acceptProjectTasks(projectId: string, tasks: any[]) {
+  async acceptProjectTasks(projectId: string, tasks: Record<string, any>[]) {
     const db = this.supabase.db;
-    const insertedTasks: any[] = [];
+    const insertedTasks: Record<string, any>[] = [];
 
     for (const t of tasks) {
       const { data: taskData, error: taskError } = await db

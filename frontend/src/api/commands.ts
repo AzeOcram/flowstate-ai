@@ -1,5 +1,6 @@
 import client from './client';
 import type {
+  Task,
   MoveColumnResponse,
   NotifyResponse,
   PersonasResponse,
@@ -43,10 +44,13 @@ export const apiAcceptReviewTasks = (
 ): Promise<{ tasks: Task[] }> =>
   client.post(`/api/review/${sessionId}/accept-tasks`, body).then((r) => r.data);
 
-export const apiGetChatHistory = (projectId?: string): Promise<any[]> =>
+export const apiGetChatHistory = (projectId?: string): Promise<Record<string, unknown>[]> =>
   client.get(`/api/chat${projectId ? `?project_id=${projectId}` : ''}`).then((r) => r.data);
 
-export const apiAcceptProjectTasks = (body: { project_id: string; tasks: any[] }): Promise<any> =>
+export const apiAcceptProjectTasks = (body: {
+  project_id: string;
+  tasks: Record<string, unknown>[];
+}): Promise<Record<string, unknown>> =>
   client.post('/api/project/accept', body).then((r) => r.data);
 
 export const apiClearHistory = (projectId?: string): Promise<{ success: boolean }> =>

@@ -56,7 +56,7 @@ export class ChatService {
       query = query.is('project_id', null);
     }
     const { data } = await query;
-    return data || [];
+    return (data || []) as Record<string, any>[];
   }
 
   async processMessage(body: { text: string; project_id?: string }) {
@@ -77,9 +77,11 @@ export class ChatService {
       INTENT_SCHEMA,
     )) as { intent: string; idea?: string; reply?: string };
 
-    let responsePayload: any = { type: classification.intent };
+    const responsePayload: Record<string, any> = {
+      type: classification.intent,
+    };
     let assistantMessageText = '';
-    let metadata: any = {};
+    let metadata: Record<string, any> = {};
 
     switch (classification.intent) {
       case 'greeting':
@@ -89,7 +91,7 @@ export class ChatService {
         responsePayload.message = assistantMessageText;
         break;
 
-      case 'project':
+      case 'project': {
         // Generate proposed tasks without saving to DB yet
         const projectResult = await this.projectService.proposeProject({
           idea: classification.idea || text,
@@ -108,6 +110,7 @@ export class ChatService {
         responsePayload.tasks = projectResult.tasks;
         responsePayload.project_id = projectResult.project_id;
         break;
+      }
 
       case 'stuck':
         responsePayload.message =
@@ -145,7 +148,8 @@ export class ChatService {
       .select('id')
       .single();
 
-    responsePayload.messageId = aiMsg?.id;
+    responsePayload.messageId = (aiMsg as Record<string, unknown> | null)
+      ?.id as string | undefined;
     responsePayload.metadata = metadata;
 
     return responsePayload;

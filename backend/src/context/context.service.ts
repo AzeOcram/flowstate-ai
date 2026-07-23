@@ -147,10 +147,16 @@ export class ContextService {
       lines.push(`\nRecent Chat Context:\n---`);
       ctx.chatHistory.forEach((msg) => {
         lines.push(`${msg.role.toUpperCase()}: ${msg.text}`);
-        if (msg.metadata?.suggestedTasks) {
-          lines.push(
-            `(AI proposed tasks: ${msg.metadata.suggestedTasks.map((t: any) => t.title).join(', ')})`,
-          );
+        const meta = msg.metadata as Record<string, unknown> | undefined;
+        if (meta?.suggestedTasks) {
+          const tasks = meta.suggestedTasks as
+            Record<string, unknown>[] | undefined;
+          const suggested = Array.isArray(tasks)
+            ? tasks
+                .map((t) => `- ${(t.title as string) || 'Untitled'}`)
+                .join('\n')
+            : '';
+          lines.push(`Tasks proposed:\n${suggested}`);
         }
       });
       lines.push(`---`);

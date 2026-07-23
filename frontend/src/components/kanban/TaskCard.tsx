@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Task } from '../../api/types';
-import { Calendar, User, CheckCircle2, Trash2, Edit2 } from 'lucide-react';
+import { Calendar, User, CheckCircle2, Trash2 } from 'lucide-react';
 import EditTaskModal from '../ui/EditTaskModal';
 
 interface Props {

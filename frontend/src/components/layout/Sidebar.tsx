@@ -53,7 +53,7 @@ export default function Sidebar() {
       <div className="px-3 py-2 flex flex-col gap-1 flex-1 overflow-y-auto">
         <NavLink
           to={projectId ? `/board/${projectId}` : `/board/${projects[0]?.id || ''}`}
-          className={({ isActive }) =>
+          className={({ isActive }: { isActive: boolean }) =>
             `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-colors ${isActive ? 'bg-brand-surface-hover text-white' : 'hover:bg-brand-surface-hover hover:text-white'}`
           }
         >
@@ -97,7 +97,7 @@ export default function Sidebar() {
                 <NavLink
                   key={p.id}
                   to={`/board/${p.id}`}
-                  className={({ isActive }) =>
+                  className={({ isActive }: { isActive: boolean }) =>
                     `w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors ${isActive ? 'bg-brand-surface-hover text-white' : 'hover:bg-brand-surface-hover hover:text-white'}`
                   }
                 >
@@ -113,7 +113,7 @@ export default function Sidebar() {
 
         <NavLink
           to="/chat"
-          className={({ isActive }) =>
+          className={({ isActive }: { isActive: boolean }) =>
             `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-colors ${isActive ? 'bg-brand-surface-hover text-white' : 'hover:bg-brand-surface-hover hover:text-white'}`
           }
         >

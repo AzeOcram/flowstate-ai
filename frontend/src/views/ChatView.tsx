@@ -10,7 +10,7 @@ import {
   apiAcceptProjectTasks,
   apiClearHistory,
 } from '../api/commands';
-import type { ProjectResponse, StuckStage1Response, ReviewResponse } from '../api/types';
+import type { StuckStage1Response, ReviewResponse } from '../api/types';
 import { Sparkles, Send, Trash2, Eraser } from 'lucide-react';
 import CommandBar from '../components/chat/CommandBar';
 import { getProjects, deleteProject, type ProjectSummary } from '../api/projects';
@@ -29,6 +29,18 @@ interface Message {
   reviewWork?: string;
   suggestedTasks?: { title: string; description: string; category?: string }[];
   isProjectProposal?: boolean;
+}
+
+interface StreamPayload {
+  message?: string;
+  project_id?: string;
+  type?: string;
+  title?: string;
+  tasks?: { title: string; description: string; category?: string }[];
+  metadata?: {
+    suggestedTasks?: { title: string; description: string; category?: string }[];
+    [key: string]: unknown;
+  };
 }
 
 const COMMANDS = ['/project', '/stuck', '/review', '/notify'] as const;
@@ -143,11 +155,11 @@ export default function ChatView() {
         if (history && history.length > 0) {
           setMessages(
             history.map((h) => ({
-              id: h.id,
+              id: h.id as string | number,
               role: h.role as Role,
-              text: h.text,
-              isError: h.is_error,
-              ...h.metadata,
+              text: h.text as string,
+              isError: h.is_error as boolean | undefined,
+              ...((h.metadata as Record<string, unknown>) || {}),
             })),
           );
         } else {
@@ -213,9 +225,9 @@ export default function ChatView() {
 
     await streamCommand('/api/chat', { text, project_id: projectId ?? undefined }, (event) => {
       if (event.type === 'thinking') {
-        updateMessage(thinkingId, { text: `⏳ ${(event.payload as any).message}` });
+        updateMessage(thinkingId, { text: `⏳ ${(event.payload as StreamPayload).message}` });
       } else if (event.type === 'result') {
-        const data = event.payload as any;
+        const data = event.payload as StreamPayload;
         if (data.project_id && !projectId) {
           setProjectId(data.project_id);
           localStorage.setItem('flowstate_project_id', data.project_id);
@@ -232,11 +244,11 @@ export default function ChatView() {
           updateMessage(thinkingId, {
             text: data.message,
             ...data.metadata,
-          });
+          } as Partial<Message>);
         }
       } else if (event.type === 'error') {
         updateMessage(thinkingId, {
-          text: `⚠️ ${(event.payload as any).message}`,
+          text: `⚠️ ${(event.payload as StreamPayload).message}`,
           isError: true,
         });
       }
@@ -278,7 +290,7 @@ export default function ChatView() {
                 text: `⏳ ${(event.payload as { message: string }).message}`,
               });
             } else if (event.type === 'result') {
-              const data = event.payload as any;
+              const data = event.payload as StreamPayload;
               updateMessage(thinkingId, {
                 text: `I've planned out some tasks for: **${data.title || 'Your New Project'}**. Are these tasks good for you?`,
                 suggestedTasks: data.tasks,
@@ -376,11 +388,12 @@ export default function ChatView() {
         role: 'assistant',
         text: `**Block type: ${data.block_type}**\n\n${data.response}`,
       });
-    } catch {
+    } catch (e: unknown) {
+      console.error(e);
       addMessage({
         id: crypto.randomUUID(),
         role: 'assistant',
-        text: '⚠️ Failed to get diagnosis response.',
+        text: '⚠️ Failed to start diagnosis.',
         isError: true,
       });
     } finally {
@@ -458,7 +471,10 @@ export default function ChatView() {
     if (!msg.suggestedTasks || !projectId) return;
     setLoading(true);
     try {
-      await apiAcceptProjectTasks({ project_id: projectId, tasks: msg.suggestedTasks });
+      await apiAcceptProjectTasks({
+        project_id: projectId,
+        tasks: msg.suggestedTasks as Record<string, unknown>[],
+      });
       addMessage({
         id: crypto.randomUUID(),
         role: 'assistant',

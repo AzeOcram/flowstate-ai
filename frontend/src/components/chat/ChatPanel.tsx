@@ -21,7 +21,7 @@ interface Message {
 
   // For Review Flow
   reviewSessionId?: string;
-  reviewPersonas?: { id: string; name: string }[];
+  reviewPersonas?: { id: string; name: string; description?: string }[];
   reviewWork?: string;
   suggestedTasks?: { title: string; description: string }[];
 }
@@ -53,7 +53,7 @@ export interface ChatPanelRef {
 }
 
 const ChatPanel = forwardRef<ChatPanelRef, Props>(function ChatPanel(
-  { projectId, isOpen, onClose, onProjectCreated, onTasksChange, onNewProject },
+  { projectId, isOpen, onClose, onProjectCreated, onTasksChange },
   ref,
 ) {
   const [messages, setMessages] = useState<Message[]>([

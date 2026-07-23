@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Res, Delete, Param } from '@nestjs/common';
+import { Body, Controller, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ProjectService } from './project.service';
 import { pipeSseToResponse } from '../shared/sse.util';
@@ -27,7 +27,7 @@ export class ProjectController {
     @Body()
     body: {
       project_id: string;
-      tasks: any[];
+      tasks: Record<string, unknown>[];
     },
   ) {
     return this.projectService.acceptProjectTasks(body.project_id, body.tasks);

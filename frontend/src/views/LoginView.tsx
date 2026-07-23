@@ -16,8 +16,12 @@ export default function LoginView() {
     try {
       const user = await login(email);
       loginUser(user);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to login');
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        setError(error.message);
+      } else {
+        setError('An unknown error occurred');
+      }
     } finally {
       setLoading(false);
     }
