@@ -12,6 +12,20 @@ type ColumnId = (typeof VALID_COLUMNS)[number];
 export class KanbanService {
   constructor(private readonly supabase: SupabaseService) {}
 
+  async getProjects(): Promise<unknown> {
+    const db = this.supabase.db;
+    const { data: projects, error } = await db
+      .from('projects')
+      .select('id, name, state, created_at')
+      .eq('user_id', '00000000-0000-0000-0000-000000000001') // demo user
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new BadRequestException('Failed to fetch projects');
+    }
+    return { projects: projects ?? [] };
+  }
+
   async getProject(id: string): Promise<unknown> {
     const db = this.supabase.db;
 
@@ -28,9 +42,10 @@ export class KanbanService {
     const { data: tasks } = await db
       .from('tasks')
       .select(
-        'id, title, description, column, created_by_command, created_at, category, progress, diagnosis_sessions(block_type)',
+        'id, title, description, column, created_by_command, created_at, category, progress, position, diagnosis_sessions!tasks_diagnosis_session_id_fk(block_type)',
       )
       .eq('project_id', id)
+      .order('position', { ascending: true })
       .order('created_at', { ascending: true });
 
     const p = project as { id: string; name: string };
@@ -44,7 +59,10 @@ export class KanbanService {
     };
   }
 
-  async moveColumn(id: string, body: { column?: string }): Promise<unknown> {
+  async moveColumn(
+    id: string,
+    body: { column?: string; position?: number },
+  ): Promise<unknown> {
     const db = this.supabase.db;
     const newColumn = body.column as ColumnId | undefined;
 
@@ -69,10 +87,13 @@ export class KanbanService {
     const t = task as { column: string };
     const fromColumn = t.column;
 
-    // Update task column
+    // Update task column and position
     const { error: updateError } = await db
       .from('tasks')
-      .update({ column: newColumn })
+      .update({
+        column: newColumn,
+        ...(body.position !== undefined && { position: body.position }),
+      })
       .eq('id', id);
 
     if (updateError) {

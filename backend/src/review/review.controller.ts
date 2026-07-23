@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, Post, Sse } from '@nestjs/common';
-import { Observable } from 'rxjs';
+import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ReviewService } from './review.service';
-import { sseWrap } from '../shared/sse.util';
+import { pipeSseToResponse } from '../shared/sse.util';
 
 @Controller('api')
 export class ReviewController {
@@ -14,12 +14,12 @@ export class ReviewController {
   }
 
   /** Invoke /review — streams feedback via SSE */
-  @Sse('review')
   @Post('review')
   invoke(
     @Body() body: { project_id?: string; persona_id?: string; work?: string },
-  ): Observable<MessageEvent> {
-    return sseWrap('Generating feedback…', () =>
+    @Res() res: Response,
+  ) {
+    return pipeSseToResponse(res, 'Generating feedback…', () =>
       this.reviewService.invoke(body),
     );
   }

@@ -1,13 +1,12 @@
-import { Body, Controller, Post, Sse } from '@nestjs/common';
-import { Observable } from 'rxjs';
+import { Body, Controller, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ProjectService } from './project.service';
-import { sseWrap } from '../shared/sse.util';
+import { pipeSseToResponse } from '../shared/sse.util';
 
 @Controller('api/project')
 export class ProjectController {
   constructor(private readonly projectService: ProjectService) {}
 
-  @Sse()
   @Post()
   invoke(
     @Body()
@@ -16,8 +15,9 @@ export class ProjectController {
       branch?: 'new' | 'existing';
       project_id?: string;
     },
-  ): Observable<MessageEvent> {
-    return sseWrap('Planning your project…', () =>
+    @Res() res: Response,
+  ) {
+    return pipeSseToResponse(res, 'Planning your project…', () =>
       this.projectService.invoke(body),
     );
   }

@@ -1,46 +1,30 @@
-import { useEffect, useState } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from './contexts/AuthContext';
 import AppLayout from './components/layout/AppLayout';
-import { apiGetProject } from './api/commands';
-import type { Task } from './api/types';
-
-const PROJECT_ID_KEY = 'flowstate_project_id';
+import LoginView from './views/LoginView';
+import ChatView from './views/ChatView';
+import BoardView from './views/BoardView';
 
 export default function App() {
-  const [projectId, setProjectId] = useState<string | null>(() =>
-    localStorage.getItem(PROJECT_ID_KEY),
-  );
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const { user } = useAuth();
 
-  // Hydrate board from DB on mount if we have a persisted project_id
-  useEffect(() => {
-    if (!projectId) return;
-    apiGetProject(projectId)
-      .then((data) => setTasks(data.tasks))
-      .catch(() => {
-        // If the project no longer exists, clear the stale ID
-        localStorage.removeItem(PROJECT_ID_KEY);
-        setProjectId(null);
-      });
-  }, [projectId]);
-
-  function handleProjectCreated(id: string) {
-    localStorage.setItem(PROJECT_ID_KEY, id);
-    setProjectId(id);
-  }
-
-  function handleNewProject() {
-    localStorage.removeItem(PROJECT_ID_KEY);
-    setProjectId(null);
-    setTasks([]);
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginView />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
   }
 
   return (
-    <AppLayout
-      projectId={projectId}
-      tasks={tasks}
-      onTasksChange={setTasks}
-      onProjectCreated={handleProjectCreated}
-      onNewProject={handleNewProject}
-    />
+    <Routes>
+      <Route path="/" element={<AppLayout />}>
+        <Route index element={<Navigate to="/board" replace />} />
+        <Route path="chat" element={<ChatView />} />
+        <Route path="board/:projectId?" element={<BoardView />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

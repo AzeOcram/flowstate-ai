@@ -14,9 +14,21 @@ interface Props {
   subtext: string;
   tasks: Task[];
   config: { wrapper: string; header: string; pill: string; addBtn: string; hover: string };
+  onUpdateTask?: (id: string, payload: Partial<Task>) => void;
+  onDeleteTask?: (id: string) => void;
+  onAddTask?: (column: string) => void;
 }
 
-export default function KanbanColumn({ columnId, title, subtext, tasks, config }: Props) {
+export default function KanbanColumn({
+  columnId,
+  title,
+  subtext,
+  tasks,
+  config,
+  onUpdateTask,
+  onDeleteTask,
+  onAddTask,
+}: Props) {
   return (
     <div
       className={`flex flex-col flex-shrink-0 w-[320px] rounded-2xl border ${config.wrapper} overflow-hidden h-full`}
@@ -50,15 +62,16 @@ export default function KanbanColumn({ columnId, title, subtext, tasks, config }
                     {...dragProvided.draggableProps}
                     {...dragProvided.dragHandleProps}
                   >
-                    <TaskCard task={task} />
+                    <TaskCard task={task} onUpdateTask={onUpdateTask} onDeleteTask={onDeleteTask} />
                   </div>
                 )}
               </Draggable>
             ))}
             {provided.placeholder}
 
-            {/* Add Task Button (mock) */}
+            {/* Add Task Button */}
             <button
+              onClick={() => onAddTask?.(columnId)}
               className={`w-full py-3 mt-4 rounded-xl border border-dashed flex items-center justify-center gap-2 text-sm font-medium transition-colors ${config.addBtn}`}
             >
               <svg

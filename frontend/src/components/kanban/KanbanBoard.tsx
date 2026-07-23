@@ -64,9 +64,18 @@ const COLUMNS: {
 interface Props {
   tasks: Task[];
   onTasksChange: (tasks: Task[]) => void;
+  onUpdateTask?: (id: string, payload: Partial<Task>) => void;
+  onDeleteTask?: (id: string) => void;
+  onAddTask?: (column: string) => void;
 }
 
-export default function KanbanBoard({ tasks, onTasksChange }: Props) {
+export default function KanbanBoard({
+  tasks,
+  onTasksChange,
+  onUpdateTask,
+  onDeleteTask,
+  onAddTask,
+}: Props) {
   async function onDragEnd(result: DropResult) {
     const { destination, source, draggableId } = result;
 
@@ -76,18 +85,37 @@ export default function KanbanBoard({ tasks, onTasksChange }: Props) {
 
     const newColumn = destination.droppableId as ColumnId;
 
+    // Calculate new position
+    const destTasks = tasks
+      .filter((t) => t.column === newColumn && t.id !== draggableId)
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+
+    let newPosition = 1024;
+    if (destTasks.length === 0) {
+      newPosition = 1024;
+    } else if (destination.index === 0) {
+      newPosition = (destTasks[0].position ?? 1024) / 2;
+    } else if (destination.index >= destTasks.length) {
+      newPosition = (destTasks[destTasks.length - 1].position ?? 0) + 1024;
+    } else {
+      const prev = destTasks[destination.index - 1].position ?? 0;
+      const next = destTasks[destination.index].position ?? 0;
+      newPosition = (prev + next) / 2;
+    }
+
     // Optimistic update
-    onTasksChange(tasks.map((t) => (t.id === draggableId ? { ...t, column: newColumn } : t)));
+    const previousTasks = [...tasks];
+    onTasksChange(
+      tasks.map((t) =>
+        t.id === draggableId ? { ...t, column: newColumn, position: newPosition } : t,
+      ),
+    );
 
     try {
-      await apiMoveColumn(draggableId, newColumn);
+      await apiMoveColumn(draggableId, newColumn, newPosition);
     } catch {
       // Revert on failure
-      onTasksChange(
-        tasks.map((t) =>
-          t.id === draggableId ? { ...t, column: source.droppableId as ColumnId } : t,
-        ),
-      );
+      onTasksChange(previousTasks);
     }
   }
 
@@ -103,6 +131,9 @@ export default function KanbanBoard({ tasks, onTasksChange }: Props) {
               subtext={col.subtext}
               config={col.config}
               tasks={tasks.filter((t) => t.column === col.id)}
+              onUpdateTask={onUpdateTask}
+              onDeleteTask={onDeleteTask}
+              onAddTask={onAddTask}
             />
           ))}
         </div>

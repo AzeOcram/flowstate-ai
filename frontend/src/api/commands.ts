@@ -24,8 +24,12 @@ export const apiScheduleNotify = (body: {
   scheduled_time?: string;
 }): Promise<NotifyResponse> => client.post('/api/notify', body).then((r) => r.data);
 
-export const apiMoveColumn = (taskId: string, column: string): Promise<MoveColumnResponse> =>
-  client.patch(`/api/tasks/${taskId}/column`, { column }).then((r) => r.data);
+export const apiMoveColumn = (
+  taskId: string,
+  column: string,
+  position?: number,
+): Promise<MoveColumnResponse> =>
+  client.patch(`/api/tasks/${taskId}/column`, { column, position }).then((r) => r.data);
 
 export const apiGetProject = (projectId: string): Promise<ProjectStateResponse> =>
   client.get(`/api/projects/${projectId}`).then((r) => r.data);

@@ -1,19 +1,19 @@
-import { Body, Controller, Post, Sse } from '@nestjs/common';
-import { Observable } from 'rxjs';
+import { Body, Controller, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { StuckService } from './stuck.service';
-import { sseWrap } from '../shared/sse.util';
+import { pipeSseToResponse } from '../shared/sse.util';
 
 @Controller('api/stuck')
 export class StuckController {
   constructor(private readonly stuckService: StuckService) {}
 
   /** Stage 1: ask diagnostic questions */
-  @Sse()
   @Post()
   invoke(
     @Body() body: { project_id?: string; task_id?: string },
-  ): Observable<MessageEvent> {
-    return sseWrap('Diagnosing your block…', () =>
+    @Res() res: Response,
+  ) {
+    return pipeSseToResponse(res, 'Diagnosing your block…', () =>
       this.stuckService.stage1(body),
     );
   }

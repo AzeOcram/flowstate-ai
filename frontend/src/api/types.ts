@@ -42,6 +42,7 @@ export interface Task {
   created_by_command: 'project' | 'review' | 'manual';
   category?: string;
   progress?: number;
+  position?: number;
   diagnosis_sessions?: { block_type: string };
   created_at?: string;
 }

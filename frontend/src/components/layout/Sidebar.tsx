@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+import { NavLink, useNavigate, useParams } from 'react-router-dom';
 import {
   LayoutGrid,
   Folder,
@@ -7,16 +9,31 @@ import {
   Sparkles,
   ChevronDown,
 } from 'lucide-react';
+import { getProjects, type ProjectSummary } from '../../api/projects';
+import { useAuth } from '../../contexts/AuthContext';
 
-interface SidebarProps {
-  onNewProject: () => void;
-  onOpenChat: () => void;
-}
+export default function Sidebar() {
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const { projectId } = useParams();
 
-export default function Sidebar({ onNewProject, onOpenChat }: SidebarProps) {
+  const fetchProjects = () => {
+    getProjects().then(setProjects).catch(console.error);
+  };
+
+  useEffect(() => {
+    fetchProjects();
+    window.addEventListener('projectCreated', fetchProjects);
+    return () => window.removeEventListener('projectCreated', fetchProjects);
+  }, []);
+
+  const handleNewProject = () => {
+    navigate('/chat');
+  };
+
   return (
     <div className="w-[260px] flex-shrink-0 bg-brand-surface border-r border-brand-border flex flex-col h-full overflow-hidden text-gray-300">
-      {/* Header / Logo */}
       <div className="px-5 py-6 flex items-center gap-3 font-semibold text-white text-lg">
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
           <svg
@@ -32,57 +49,68 @@ export default function Sidebar({ onNewProject, onOpenChat }: SidebarProps) {
         FlowState AI
       </div>
 
-      {/* Main Nav */}
       <div className="px-3 py-2 space-y-1">
-        <button className="w-full flex items-center gap-3 px-3 py-2.5 bg-brand-surface-hover text-white rounded-xl font-medium transition-colors">
+        <NavLink
+          to={projectId ? `/board/${projectId}` : `/board/${projects[0]?.id || ''}`}
+          className={({ isActive }) =>
+            `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-colors ${isActive ? 'bg-brand-surface-hover text-white' : 'hover:bg-brand-surface-hover hover:text-white'}`
+          }
+        >
           <LayoutGrid size={18} />
           Board
-        </button>
+        </NavLink>
         <button className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-brand-surface-hover hover:text-white rounded-xl font-medium transition-colors">
           <Folder size={18} />
           Projects
         </button>
-        <button
-          onClick={onOpenChat}
-          className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-brand-surface-hover hover:text-white rounded-xl font-medium transition-colors"
+        <NavLink
+          to="/chat"
+          className={({ isActive }) =>
+            `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-colors ${isActive ? 'bg-brand-surface-hover text-white' : 'hover:bg-brand-surface-hover hover:text-white'}`
+          }
         >
           <MessageSquare size={18} />
           Chat
-        </button>
-        {/* Analytics removed per user request */}
+        </NavLink>
         <button className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-brand-surface-hover hover:text-white rounded-xl font-medium transition-colors">
           <Settings size={18} />
           Settings
         </button>
       </div>
 
-      {/* Recent Projects */}
       <div className="px-5 mt-6 mb-2 flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider">
         Recent Projects
-        <button onClick={onNewProject} className="hover:text-white transition-colors">
+        <button onClick={handleNewProject} className="hover:text-white transition-colors">
           <Plus size={16} />
         </button>
       </div>
       <div className="px-3 space-y-1 flex-1 overflow-y-auto">
-        <button className="w-full flex items-center gap-3 px-3 py-2 bg-brand-surface-hover text-white rounded-xl font-medium transition-colors">
-          <div className="w-2 h-2 rounded-full bg-brand-primary shadow-[0_0_8px_rgba(82,93,249,0.6)]"></div>
-          Novel Rewrite
-        </button>
-        <button className="w-full flex items-center gap-3 px-3 py-2 hover:bg-brand-surface-hover hover:text-white rounded-xl font-medium transition-colors">
-          <div className="w-2 h-2 rounded-full bg-cyan-400"></div>
-          Capstone Website
-        </button>
-        <button className="w-full flex items-center gap-3 px-3 py-2 hover:bg-brand-surface-hover hover:text-white rounded-xl font-medium transition-colors">
-          <div className="w-2 h-2 rounded-full bg-orange-400"></div>
-          Brand Redesign
-        </button>
-        <button className="w-full flex items-center gap-3 px-3 py-2 hover:bg-brand-surface-hover hover:text-white rounded-xl font-medium transition-colors">
-          <div className="w-2 h-2 rounded-full bg-green-400"></div>
-          Game Design Doc
-        </button>
+        {projects.map((p, i) => {
+          const colors = [
+            'bg-brand-primary',
+            'bg-cyan-400',
+            'bg-orange-400',
+            'bg-green-400',
+            'bg-pink-400',
+          ];
+          const color = colors[i % colors.length];
+          return (
+            <NavLink
+              key={p.id}
+              to={`/board/${p.id}`}
+              className={({ isActive }) =>
+                `w-full flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-colors ${isActive ? 'bg-brand-surface-hover text-white' : 'hover:bg-brand-surface-hover hover:text-white'}`
+              }
+            >
+              <div
+                className={`w-2 h-2 rounded-full ${color} ${projectId === p.id ? 'shadow-[0_0_8px_rgba(82,93,249,0.6)]' : ''}`}
+              ></div>
+              <span className="truncate">{p.name}</span>
+            </NavLink>
+          );
+        })}
       </div>
 
-      {/* Promo Box */}
       <div className="p-4 mx-3 mb-4 rounded-2xl bg-gradient-to-b from-[#1a1f33] to-[#121626] border border-[#2c334d]">
         <div className="w-8 h-8 rounded-full bg-[#2a3047] flex items-center justify-center mb-3 text-brand-primary">
           <Sparkles size={16} fill="currentColor" />
@@ -92,31 +120,28 @@ export default function Sidebar({ onNewProject, onOpenChat }: SidebarProps) {
           Let FlowState AI help you get unstuck.
         </p>
         <button
-          onClick={onOpenChat}
+          onClick={() => navigate('/chat')}
           className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2"
         >
           Chat with AI
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-          </svg>
         </button>
       </div>
 
-      {/* Profile */}
-      <div className="p-4 border-t border-brand-border flex items-center justify-between cursor-pointer hover:bg-brand-surface-hover transition-colors">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[#1e263d] text-[#8c9eff] flex items-center justify-center font-medium shadow-inner">
-            R
+      <div
+        onClick={logout}
+        className="p-4 border-t border-brand-border flex items-center justify-between cursor-pointer hover:bg-brand-surface-hover transition-colors"
+      >
+        <div className="flex items-center gap-3 truncate">
+          <div className="w-8 h-8 flex-shrink-0 rounded-full bg-[#1e263d] text-[#8c9eff] flex items-center justify-center font-medium shadow-inner uppercase">
+            {user?.email[0] || 'U'}
           </div>
-          <span className="font-medium text-sm text-gray-200">Raymond</span>
+          <div className="flex flex-col truncate">
+            <span className="font-medium text-sm text-gray-200 truncate">
+              {user?.email.split('@')[0]}
+            </span>
+            <span className="text-[10px] text-gray-500">Sign Out</span>
+          </div>
         </div>
-        <ChevronDown size={16} className="text-gray-500" />
       </div>
     </div>
   );

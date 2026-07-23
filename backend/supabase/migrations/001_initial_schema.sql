@@ -55,8 +55,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   project_id           UUID        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   title                VARCHAR     NOT NULL,
   description          TEXT,
-  column               VARCHAR     NOT NULL DEFAULT 'todo'
-    CONSTRAINT tasks_column_check CHECK (column IN ('todo', 'in_progress', 'stuck', 'done')),
+  "column"               VARCHAR     NOT NULL DEFAULT 'todo'
+    CONSTRAINT tasks_column_check CHECK ("column" IN ('todo', 'in_progress', 'stuck', 'done')),
   created_by_command   VARCHAR     NOT NULL DEFAULT 'manual'
     CONSTRAINT tasks_created_by_command_check CHECK (created_by_command IN ('project', 'review', 'manual')),
   diagnosis_session_id UUID,       -- FK added after diagnosis_sessions table exists (see below)
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS reminders (
 -- -----------------------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS idx_projects_user_id         ON projects(user_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_project_id         ON tasks(project_id);
-CREATE INDEX IF NOT EXISTS idx_tasks_column             ON tasks(column);
+CREATE INDEX IF NOT EXISTS idx_tasks_column             ON tasks("column");
 CREATE INDEX IF NOT EXISTS idx_task_history_task_id     ON task_history(task_id);
 CREATE INDEX IF NOT EXISTS idx_diagnosis_project_id     ON diagnosis_sessions(project_id);
 CREATE INDEX IF NOT EXISTS idx_review_project_id        ON review_sessions(project_id);

@@ -10,6 +10,8 @@ import { StuckModule } from './stuck/stuck.module';
 import { ReviewModule } from './review/review.module';
 import { NotifyModule } from './notify/notify.module';
 import { KanbanModule } from './kanban/kanban.module';
+import { AuthModule } from './auth/auth.module';
+import { TasksModule } from './tasks/tasks.module';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { KanbanModule } from './kanban/kanban.module';
     ReviewModule,
     NotifyModule,
     KanbanModule,
+    AuthModule,
+    TasksModule,
   ],
   controllers: [AppController],
   providers: [AppService],

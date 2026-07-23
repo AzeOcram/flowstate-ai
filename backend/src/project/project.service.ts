@@ -94,7 +94,7 @@ export class ProjectService {
       PROJECT_SCHEMA,
     )) as {
       branch: string;
-      tasks: { title: string; description: string }[];
+      tasks: { title: string; description: string; category: string }[];
       gaps: { description: string }[];
     };
 
