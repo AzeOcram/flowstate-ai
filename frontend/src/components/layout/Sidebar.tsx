@@ -30,7 +30,7 @@ export default function Sidebar() {
   }, []);
 
   const handleNewProject = () => {
-    navigate('/chat');
+    navigate('/chat', { state: { newProject: true } });
   };
 
   return (
@@ -113,6 +113,7 @@ export default function Sidebar() {
 
         <NavLink
           to="/chat"
+          state={projectId ? { projectId } : undefined}
           className={({ isActive }: { isActive: boolean }) =>
             `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-colors ${isActive ? 'bg-brand-surface-hover text-white' : 'hover:bg-brand-surface-hover hover:text-white'}`
           }
@@ -135,7 +136,7 @@ export default function Sidebar() {
           Let FlowState AI help you get unstuck.
         </p>
         <button
-          onClick={() => navigate('/chat')}
+          onClick={() => navigate('/chat', projectId ? { state: { projectId } } : undefined)}
           className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2"
         >
           Chat with AI

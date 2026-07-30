@@ -193,7 +193,7 @@ export default function BoardView() {
       {/* Sticky AI Chat Bar at the Bottom */}
       <div className="shrink-0 bg-brand-surface border-t border-brand-border p-4 px-6 relative z-10 shadow-[0_-10px_40px_rgba(0,0,0,0.3)]">
         <div
-          onClick={() => navigate('/chat')}
+          onClick={() => navigate('/chat', { state: { projectId } })}
           className="max-w-4xl mx-auto flex items-center bg-brand-bg border border-brand-border rounded-xl px-5 py-3.5 cursor-pointer hover:border-brand-primary/50 transition-colors group"
         >
           <Sparkles

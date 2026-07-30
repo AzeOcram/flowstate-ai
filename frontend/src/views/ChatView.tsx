@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { streamCommand } from '../api/streamCommand';
 import {
   apiScheduleNotify,
@@ -65,9 +65,19 @@ const COMMANDS_INFO = [
 
 export default function ChatView() {
   const navigate = useNavigate();
-  const [projectId, setProjectId] = useState<string | null>(
-    localStorage.getItem('flowstate_project_id'),
-  );
+  const location = useLocation();
+  const [projectId, setProjectId] = useState<string | null>(() => {
+    const state = location.state as { projectId?: string; newProject?: boolean } | null;
+    if (state?.newProject) {
+      localStorage.removeItem('flowstate_project_id');
+      return null;
+    }
+    if (state?.projectId) {
+      localStorage.setItem('flowstate_project_id', state.projectId);
+      return state.projectId;
+    }
+    return localStorage.getItem('flowstate_project_id');
+  });
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -75,6 +85,34 @@ export default function ChatView() {
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // When true, the history-fetch effect skips its API call and clears this flag.
+  const skipNextHistoryFetch = useRef(false);
+
+  function resetToNewProject() {
+    localStorage.removeItem('flowstate_project_id');
+    skipNextHistoryFetch.current = true;
+    setProjectId(null);
+    setMessages([
+      {
+        id: 'initial',
+        role: 'assistant',
+        text: 'Hello! Are you thinking of a new project? Just let me know what you want to build!',
+      },
+    ]);
+  }
+
+  // Re-apply navigation state when the user navigates to /chat while already on it.
+  // Use location.key so this fires on every navigation, even repeated ones with the same state shape.
+  useEffect(() => {
+    const state = location.state as { projectId?: string; newProject?: boolean } | null;
+    if (state?.newProject) {
+      resetToNewProject();
+    } else if (state?.projectId) {
+      localStorage.setItem('flowstate_project_id', state.projectId);
+      setProjectId(state.projectId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -149,6 +187,10 @@ export default function ChatView() {
   };
 
   useEffect(() => {
+    if (skipNextHistoryFetch.current) {
+      skipNextHistoryFetch.current = false;
+      return;
+    }
     setLoading(true);
     apiGetChatHistory(projectId || undefined)
       .then((history) => {
@@ -511,8 +553,7 @@ export default function ChatView() {
             onChange={(e) => {
               const val = e.target.value;
               if (val === 'new') {
-                setProjectId(null);
-                localStorage.removeItem('flowstate_project_id');
+                resetToNewProject();
               } else {
                 setProjectId(val);
                 localStorage.setItem('flowstate_project_id', val);
